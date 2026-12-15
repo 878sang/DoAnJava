@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Liên hệ & Góp ý')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('contact')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Liên hệ & Góp ý')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-2xl mx-auto space-y-6">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div>
+                    <h1 class="text-lg font-semibold">Liên hệ &amp; Góp ý</h1>
+                    <p class="text-xs text-zinc-500 mt-0.5">Gửi câu hỏi hoặc báo lỗi trực tiếp tới Quản trị viên hệ thống.</p>
+                </div>
+
+                <form th:action="@{/contact}" method="post" class="p-5 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-4">
+                    <div>
+                        <label class="form-label">Tiêu đề <span class="text-rose-500">*</span></label>
+                        <input name="subject" type="text" required placeholder="VD: Hỗ trợ lỗi nộp bài tập..." class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">Số điện thoại liên hệ</label>
+                        <input name="phone" type="text" placeholder="Không bắt buộc" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">Nội dung chi tiết <span class="text-rose-500">*</span></label>
+                        <textarea name="message" rows="5" required placeholder="Mô tả vấn đề bạn gặp phải..." class="form-input"></textarea>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="btn btn-primary">Gửi phản hồi</button>
+                    </div>
+                </form>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

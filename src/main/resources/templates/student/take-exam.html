@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${exam.title})}"></head>
+<body class="bg-zinc-50 dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased">
+
+<!-- Thanh trên cố định khi làm bài -->
+<header class="sticky top-0 z-30 h-14 bg-white dark:bg-[#111114] border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-8 flex items-center justify-between">
+    <div class="min-w-0">
+        <h1 class="font-semibold text-sm truncate" th:text="${exam.title}">Tên bài thi</h1>
+        <p class="text-[11px] text-zinc-400" th:text="${exam.questions.size()} + ' câu hỏi'"></p>
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
+        <div th:if="${exam.strict}" class="hidden sm:flex items-center gap-1.5 text-xs text-amber-600">
+            <i data-lucide="shield-alert" class="w-4 h-4"></i>
+            <span>Vi phạm: <strong id="cheat-count">0</strong></span>
+        </div>
+        <div class="px-3 py-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold tabular-nums">
+            <span id="exam-timer" th:data-minutes="${exam.duration}">30:00</span>
+        </div>
+        <button type="button" onclick="document.getElementById('exam-form').submit()" class="btn btn-primary text-xs">
+            Nộp bài
+        </button>
+    </div>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 py-8">
+    <form id="exam-form" th:action="@{/student/attempts/{id}/submit(id=${attempt.id})}" method="post" class="space-y-5">
+        <div th:each="q, stat : ${questions}"
+             class="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+                <p class="text-sm font-medium leading-relaxed">
+                    <span class="font-semibold text-zinc-500 mr-1.5" th:text="'Câu ' + ${stat.count} + '.'">Câu 1.</span>
+                    <span th:text="${q.content}">Nội dung câu hỏi</span>
+                </p>
+                <span class="text-[11px] text-zinc-400 shrink-0 tabular-nums" th:text="${q.score} + ' điểm'">1.0 điểm</span>
+            </div>
+
+            <!-- SINGLE_CHOICE -->
+            <div th:if="${q.questionType.name() == 'SINGLE_CHOICE'}" class="space-y-2 pt-1">
+                <label th:each="opt : ${optionsMap[q.id]}"
+                       class="flex items-center gap-2.5 p-2.5 rounded-md border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer text-xs">
+                    <input type="radio" th:name="'q_' + ${q.id}" th:value="${opt.id}" class="accent-zinc-900 dark:accent-zinc-100">
+                    <span th:text="${opt.content}">Đáp án</span>
+                </label>
+            </div>
+
+            <!-- MULTI_CHOICE -->
+            <div th:if="${q.questionType.name() == 'MULTI_CHOICE'}" class="space-y-2 pt-1">
+                <p class="text-[11px] text-zinc-400">(Chọn nhiều đáp án đúng)</p>
+                <label th:each="opt : ${optionsMap[q.id]}"
+                       class="flex items-center gap-2.5 p-2.5 rounded-md border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer text-xs">
+                    <input type="checkbox" th:name="'q_' + ${q.id}" th:value="${opt.id}" class="accent-zinc-900 dark:accent-zinc-100">
+                    <span th:text="${opt.content}">Đáp án</span>
+                </label>
+            </div>
+
+            <!-- TEXT -->
+            <div th:if="${q.questionType.name() == 'TEXT'}" class="pt-1">
+                <textarea th:name="'q_' + ${q.id}" rows="3" placeholder="Nhập câu trả lời của bạn..." class="form-input"></textarea>
+            </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+            <button type="submit" class="btn btn-primary px-6 py-2.5">Hoàn thành &amp; Nộp bài</button>
+        </div>
+    </form>
+</main>
+
+<script th:inline="javascript">
+    const isStrict = /*[[${exam.strict}]]*/ false;
+    const attemptId = /*[[${attempt.id}]]*/ 0;
+    const timerEl = document.getElementById('exam-timer');
+    let totalSeconds = (parseInt(timerEl.dataset.minutes, 10) || 30) * 60;
+
+    const interval = setInterval(() => {
+        totalSeconds--;
+        if (totalSeconds <= 0) {
+            clearInterval(interval);
+            document.getElementById('exam-form').submit();
+            return;
+        }
+        const m = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+        const s = String(totalSeconds % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+    }, 1000);
+
+    if (isStrict) {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                fetch(`/api/student/attempts/${attemptId}/cheat-warning`, { method: 'POST' })
+                    .then(r => r.json())
+                    .then(data => {
+                        const c = document.getElementById('cheat-count');
+                        if (c) c.textContent = data.warnings;
+                        showToast('Cảnh báo: Không được chuyển tab khi đang làm bài!', 'warning');
+                    });
+            }
+        });
+    }
+</script>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

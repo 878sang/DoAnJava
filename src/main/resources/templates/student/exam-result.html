@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Kết quả bài thi')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('exams')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Kết quả bài thi')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div class="p-6 border border-zinc-200 dark:border-zinc-800 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <p class="text-xs text-zinc-500">Kết quả làm bài</p>
+                        <h1 class="text-lg font-semibold mt-0.5" th:text="${exam.title}">Tên đề thi</h1>
+                        <p class="text-xs text-zinc-500 mt-1" th:if="${attempt.cheatWarningCount > 0}">
+                            Số lần cảnh báo chuyển tab: <span class="text-rose-600 font-semibold" th:text="${attempt.cheatWarningCount}">0</span>
+                        </p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <p class="text-xs text-zinc-400">Tổng điểm</p>
+                        <p class="text-2xl font-bold tabular-nums">
+                            <span th:text="${attempt.totalScore}">0</span>
+                            <span class="text-sm font-normal text-zinc-400" th:text="'/ ' + ${attempt.maxPossibleScore}">/ 10</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Chi tiết đáp án & lời giải (nếu showResults = true) -->
+                <div th:if="${exam.showResults}" class="space-y-4">
+                    <h2 class="text-sm font-semibold">Chi tiết bài làm &amp; Lời giải</h2>
+                    <div th:each="ans, stat : ${attempt.answers}"
+                         class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2 text-xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="font-medium text-sm" th:text="'Câu ' + ${stat.count} + ': ' + ${ans.question.content}"></p>
+                            <span class="px-2 py-0.5 rounded font-medium shrink-0"
+                                  th:classappend="${ans.achievedScore > 0} ? ' bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : ' bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'"
+                                  th:text="${ans.achievedScore} + '/' + ${ans.question.score} + ' đ'">0 đ</span>
+                        </div>
+                        <div class="space-y-1 pt-1">
+                            <div th:each="opt : ${ans.question.options}" class="flex items-center gap-2">
+                                <span th:if="${opt.correct}" class="text-emerald-600 font-semibold">✓</span>
+                                <span th:unless="${opt.correct}" class="text-zinc-300">•</span>
+                                <span th:text="${opt.content}"
+                                      th:classappend="${opt.correct} ? ' font-semibold text-emerald-700 dark:text-emerald-400' : ''"></span>
+                                <span th:if="${ans.selectedOption != null and ans.selectedOption.id == opt.id}"
+                                      class="text-[11px] text-zinc-400">(Bạn chọn)</span>
+                            </div>
+                        </div>
+                        <p th:if="${ans.question.explanation != null and !ans.question.explanation.isBlank()}"
+                           class="mt-2 p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400">
+                            <strong>Giải thích:</strong> <span th:text="${ans.question.explanation}"></span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <a th:href="@{/student/exams}" class="btn btn-secondary">Quay lại danh sách đề</a>
+                    <a th:href="@{/student/stats}" class="btn btn-primary">Xem lịch sử thi</a>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

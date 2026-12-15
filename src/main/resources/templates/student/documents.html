@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Kho học liệu')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('documents')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Kho học liệu')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-6xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <div>
+                        <h1 class="text-lg font-semibold">Kho học liệu</h1>
+                        <p class="text-xs text-zinc-500 mt-0.5">Tài liệu công khai và học liệu từ các lớp bạn đã tham gia.</p>
+                    </div>
+                    <form th:action="@{/student/documents}" method="get" class="flex flex-wrap items-center gap-2">
+                        <input name="q" th:value="${q}" type="text" placeholder="Tìm tên tài liệu..." class="form-input w-48">
+                        <select name="type" class="form-input w-32">
+                            <option value="ALL" th:selected="${selectedType == 'ALL'}">Tất cả</option>
+                            <option value="PDF" th:selected="${selectedType == 'PDF'}">PDF</option>
+                            <option value="WORD" th:selected="${selectedType == 'WORD'}">Word</option>
+                            <option value="EXCEL" th:selected="${selectedType == 'EXCEL'}">Excel</option>
+                            <option value="SLIDE" th:selected="${selectedType == 'SLIDE'}">Slide</option>
+                        </select>
+                        <button type="submit" class="btn btn-secondary">Lọc</button>
+                    </form>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="data-table w-full text-left border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="py-2.5 px-3">Tên tài liệu</th>
+                                <th class="py-2.5 px-3">Định dạng</th>
+                                <th class="py-2.5 px-3">Thư mục / Lớp</th>
+                                <th class="py-2.5 px-3 text-right">Kích thước</th>
+                                <th class="py-2.5 px-3">Giáo viên</th>
+                                <th class="py-2.5 px-3 text-right">Tải về</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-[13px]">
+                            <tr th:if="${#lists.isEmpty(documents)}">
+                                <td colspan="6" class="py-10 text-center text-xs text-zinc-400">Không tìm thấy tài liệu nào.</td>
+                            </tr>
+                            <tr th:each="doc : ${documents}">
+                                <td class="py-2.5 px-3 font-medium" th:text="${doc.title}">Tài liệu</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${doc.fileType}">PDF</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${doc.folder != null ? doc.folder.name : (doc.schoolClass != null ? doc.schoolClass.className : 'Chung')}">Chung</td>
+                                <td class="py-2.5 px-3 text-right text-xs text-zinc-500 tabular-nums" th:text="${doc.formattedSize}">1 MB</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-600 dark:text-zinc-400" th:text="${doc.teacher.fullName}">GV</td>
+                                <td class="py-2.5 px-3 text-right space-x-1">
+                                    <button type="button"
+                                            th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}"
+                                            onclick="openFilePreview(this.dataset.title, this.dataset.url)"
+                                            class="btn btn-secondary text-xs py-1 px-2.5">Xem trước</button>
+                                    <a th:href="@{${doc.fileUrl}}" target="_blank" class="btn btn-primary text-xs py-1 px-2.5">Tải về</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>
