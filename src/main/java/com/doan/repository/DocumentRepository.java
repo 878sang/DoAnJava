@@ -2,6 +2,7 @@ package com.doan.repository;
 
 import com.doan.entity.CourseLesson;
 import com.doan.entity.Document;
+import com.doan.entity.SchoolClass;
 import com.doan.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +12,7 @@ import java.util.List;
 public interface DocumentRepository extends JpaRepository<Document, Long> {
     List<Document> findByTeacherOrderByCreatedAtDesc(User teacher);
     List<Document> findByLessonOrderByCreatedAtDesc(CourseLesson lesson);
+    List<Document> findBySchoolClass(SchoolClass schoolClass);
     List<Document> findAllByOrderByCreatedAtDesc();
 
     @Query("SELECT d FROM Document d LEFT JOIN d.schoolClass c LEFT JOIN c.students s " +

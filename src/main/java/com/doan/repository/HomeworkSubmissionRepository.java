@@ -11,4 +11,5 @@ public interface HomeworkSubmissionRepository extends JpaRepository<HomeworkSubm
     Optional<HomeworkSubmission> findByHomeworkAndStudent(Homework homework, User student);
     List<HomeworkSubmission> findByHomeworkOrderBySubmitTimeDesc(Homework homework);
     List<HomeworkSubmission> findByStudentOrderBySubmitTimeDesc(User student);
+    long countByHomework(Homework homework);
 }

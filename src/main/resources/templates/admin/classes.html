@@ -22,6 +22,9 @@
                             </tr>
                         </thead>
                         <tbody class="text-[13px]">
+                            <tr th:if="${#lists.isEmpty(classes)}">
+                                <td colspan="5" class="py-8 text-center text-xs text-zinc-400">Chưa có lớp học nào trong hệ thống.</td>
+                            </tr>
                             <tr th:each="c : ${classes}">
                                 <td class="py-2.5 px-3 font-medium">
                                     <a th:href="@{/admin/classes/{id}(id=${c.id})}" class="hover:underline" th:text="${c.className}">Lớp</a>
@@ -29,9 +32,10 @@
                                 <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${c.teacher.fullName}">GV</td>
                                 <td class="py-2.5 px-3 font-mono text-xs" th:text="${c.joinCode}">CODE</td>
                                 <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${c.students.size()}">0</td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
+                                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
                                     <a th:href="@{/admin/classes/{id}(id=${c.id})}" class="btn btn-secondary text-xs py-1 px-2">Chi tiết</a>
-                                    <form th:action="@{/admin/classes/{id}/delete(id=${c.id})}" method="post" class="inline" onsubmit="return confirm('Xóa lớp học?')">
+                                    <form th:action="@{/admin/classes/{id}/delete(id=${c.id})}" method="post" class="inline"
+                                          onsubmit="return confirm('Bạn có chắc chắn muốn xóa lớp học này? Học sinh sẽ được gỡ khỏi lớp và các bài tập liên quan sẽ được giữ lại ở chế độ chung.')">
                                         <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
                                     </form>
                                 </td>

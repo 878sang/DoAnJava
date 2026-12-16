@@ -25,6 +25,7 @@ public class AdminController {
     private final ExamAttemptRepository attemptRepo;
     private final HomeworkRepository homeworkRepo;
     private final DocumentRepository docRepo;
+    private final FolderRepository folderRepo;
     private final ContactFeedbackRepository feedbackRepo;
     private final SiteSettingRepository settingRepo;
     private final NavMenuRepository navMenuRepo;
@@ -122,8 +123,12 @@ public class AdminController {
 
     @GetMapping("/classes/{id}")
     @Transactional(readOnly = true)
-    public String classDetail(@PathVariable Long id, Model model) {
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
+    public String classDetail(@PathVariable Long id, Model model, RedirectAttributes ra) {
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/admin/classes";
+        }
         model.addAttribute("schoolClass", cls);
         model.addAttribute("classExams", examRepo.findBySchoolClassOrderByCreatedAtDesc(cls));
         model.addAttribute("classHomeworks", homeworkRepo.findBySchoolClassOrderByCreatedAtDesc(cls));
@@ -131,9 +136,47 @@ public class AdminController {
     }
 
     @PostMapping("/classes/{id}/delete")
+    @Transactional
     public String deleteClass(@PathVariable Long id, RedirectAttributes ra) {
-        classRepo.deleteById(id);
-        ra.addFlashAttribute("warningMessage", "Đã xóa lớp học.");
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/admin/classes";
+        }
+        String className = cls.getClassName();
+        int studentCount = cls.getStudents().size();
+        List<Homework> linkedHomeworks = homeworkRepo.findBySchoolClassOrderByCreatedAtDesc(cls);
+        for (Homework hw : linkedHomeworks) hw.setSchoolClass(null);
+        homeworkRepo.saveAll(linkedHomeworks);
+
+        List<Exam> linkedExams = examRepo.findBySchoolClassOrderByCreatedAtDesc(cls);
+        for (Exam exam : linkedExams) exam.setSchoolClass(null);
+        examRepo.saveAll(linkedExams);
+
+        List<Course> linkedCourses = courseRepo.findBySchoolClass(cls);
+        for (Course course : linkedCourses) course.setSchoolClass(null);
+        courseRepo.saveAll(linkedCourses);
+
+        List<Document> linkedDocs = docRepo.findBySchoolClass(cls);
+        for (Document doc : linkedDocs) doc.setSchoolClass(null);
+        docRepo.saveAll(linkedDocs);
+
+        List<Folder> linkedFolders = folderRepo.findBySchoolClass(cls);
+        for (Folder folder : linkedFolders) folder.setSchoolClass(null);
+        folderRepo.saveAll(linkedFolders);
+
+        cls.getStudents().clear();
+        classRepo.saveAndFlush(cls);
+        classRepo.delete(cls);
+
+        if (studentCount > 0 || !linkedHomeworks.isEmpty()) {
+            ra.addFlashAttribute("warningMessage",
+                    "Đã xóa lớp học \"" + className + "\" (đã gỡ " + studentCount
+                            + " học sinh khỏi lớp và giữ lại " + linkedHomeworks.size()
+                            + " bài tập ở chế độ chung).");
+        } else {
+            ra.addFlashAttribute("warningMessage", "Đã xóa lớp học \"" + className + "\".");
+        }
         return "redirect:/admin/classes";
     }
 

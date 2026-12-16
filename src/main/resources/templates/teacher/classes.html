@@ -31,25 +31,28 @@
                             </tr>
                         </thead>
                         <tbody class="text-[13px]">
+                            <tr th:if="${#lists.isEmpty(classes)}">
+                                <td colspan="6" class="py-8 text-center text-xs text-zinc-400">Chưa có lớp học nào. Nhấn "+ Tạo lớp mới" để bắt đầu.</td>
+                            </tr>
                             <tr th:each="cls : ${classes}">
                                 <td class="py-2.5 px-3 font-medium">
                                     <a th:href="@{/teacher/classes/{id}(id=${cls.id})}" class="hover:underline" th:text="${cls.className}">Lớp</a>
                                 </td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${cls.academicYear}">2026</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${cls.academicYear != null ? cls.academicYear : '—'}">2026</td>
                                 <td class="py-2.5 px-3 font-mono text-xs font-semibold" th:text="${cls.joinCode}">CODE</td>
                                 <td class="py-2.5 px-3 text-right tabular-nums text-xs" th:text="${cls.students.size()}">0</td>
                                 <td class="py-2.5 px-3 text-xs">
-                                    <span th:if="${cls.locked}" class="text-rose-600">Đang khóa</span>
-                                    <span th:unless="${cls.locked}" class="text-emerald-600">Đang mở</span>
+                                    <span th:if="${cls.locked}" class="text-rose-600 font-medium">Đang khóa</span>
+                                    <span th:unless="${cls.locked}" class="text-emerald-600 font-medium">Đang mở</span>
                                 </td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
+                                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
                                     <a th:href="@{/teacher/classes/{id}(id=${cls.id})}" class="btn btn-secondary text-xs py-1 px-2">Chi tiết</a>
                                     <form th:action="@{/teacher/classes/{id}/toggle-lock(id=${cls.id})}" method="post" class="inline">
                                         <button type="submit" class="btn btn-secondary text-xs py-1 px-2"
                                                 th:text="${cls.locked ? 'Mở khóa' : 'Khóa lớp'}"></button>
                                     </form>
                                     <form th:action="@{/teacher/classes/{id}/delete(id=${cls.id})}" method="post" class="inline"
-                                          onsubmit="return confirm('Xóa lớp học này?')">
+                                          onsubmit="return confirm('Bạn có chắc chắn muốn xóa lớp học này? Học sinh sẽ được gỡ khỏi lớp và các bài tập liên quan sẽ được giữ lại ở chế độ chung.')">
                                         <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
                                     </form>
                                 </td>
@@ -73,11 +76,12 @@
         <form th:action="@{/teacher/classes}" method="post" class="space-y-4">
             <div>
                 <label class="form-label">Tên lớp <span class="text-rose-500">*</span></label>
-                <input name="className" type="text" required placeholder="VD: CNTT K21 - Lập trình Web" class="form-input">
+                <input name="className" type="text" required minlength="2" maxlength="80" placeholder="VD: CNTT K21 - Lập trình Web" class="form-input">
+                <p class="text-[11px] text-zinc-400 mt-1">Từ 2 đến 80 ký tự, không chỉ gồm khoảng trắng.</p>
             </div>
             <div>
                 <label class="form-label">Niên khóa</label>
-                <input name="academicYear" type="text" value="2026 - 2027" class="form-input">
+                <input name="academicYear" type="text" maxlength="30" value="2026 - 2027" class="form-input">
             </div>
             <div class="flex justify-end gap-2">
                 <button type="button" onclick="closeModal('modal-create-class')" class="btn btn-secondary">Hủy</button>
