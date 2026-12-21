@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Hồ sơ cá nhân')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('profile')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Hồ sơ & Bảo mật')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div>
+                    <h1 class="text-lg font-semibold">Hồ sơ &amp; Bảo mật tài khoản</h1>
+                    <p class="text-xs text-zinc-500 mt-0.5">Cập nhật ảnh đại diện, thông tin cá nhân và mật khẩu đăng nhập.</p>
+                </div>
+
+                <!-- Ảnh đại diện -->
+                <form th:action="@{/profile/avatar}" method="post" enctype="multipart/form-data"
+                      class="p-5 border border-zinc-200 dark:border-zinc-800 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <img th:if="${user.avatar != null and !user.avatar.isBlank()}" th:src="@{${user.avatar}}" alt="Avatar"
+                             class="w-14 h-14 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700">
+                        <div th:unless="${user.avatar != null and !user.avatar.isBlank()}"
+                             class="w-14 h-14 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-lg flex items-center justify-center"
+                             th:text="${user.initials}">U</div>
+                        <div>
+                            <p class="text-sm font-semibold" th:text="${user.fullName}">Tên</p>
+                            <p class="text-xs text-zinc-500">Hỗ trợ ảnh JPG, PNG, WEBP</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input name="avatarFile" type="file" accept="image/*" required class="text-xs text-zinc-500 max-w-[200px]">
+                        <button type="submit" class="btn btn-secondary text-xs shrink-0">Tải ảnh lên</button>
+                    </div>
+                </form>
+
+                <!-- Thông tin chung -->
+                <form th:action="@{/profile}" method="post" class="p-5 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-4">
+                    <h2 class="text-sm font-semibold border-b border-zinc-100 dark:border-zinc-800 pb-2.5">Thông tin tài khoản</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="form-label">Họ và tên</label>
+                            <input name="fullName" type="text" required th:value="${user.fullName}" class="form-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Email</label>
+                            <input type="email" disabled th:value="${user.email}" class="form-input opacity-60 cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="form-label">Số điện thoại</label>
+                            <input name="phone" type="text" th:value="${user.phone}" placeholder="09xx..." class="form-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Ngày sinh</label>
+                            <input name="birthday" type="date" th:value="${user.birthday}" class="form-input">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label">Địa chỉ</label>
+                        <input name="address" type="text" th:value="${user.address}" placeholder="Nhập địa chỉ..." class="form-input">
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                    </div>
+                </form>
+
+                <!-- Đổi mật khẩu -->
+                <form th:action="@{/profile/password}" method="post" class="p-5 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-4">
+                    <h2 class="text-sm font-semibold border-b border-zinc-100 dark:border-zinc-800 pb-2.5">Đổi mật khẩu</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="form-label">Mật khẩu hiện tại</label>
+                            <input name="currentPassword" type="password" required class="form-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+                            <input name="newPassword" type="password" minlength="6" required class="form-input">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="btn btn-secondary">Cập nhật mật khẩu</button>
+                    </div>
+                </form>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Ôn luyện — ' + ${title})}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('exams')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Ôn luyện trực tuyến')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-3xl mx-auto space-y-5">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <a th:href="@{/student/exams}" class="text-xs text-zinc-500 hover:underline">← Kỳ thi &amp; Ôn luyện</a>
+                        <h1 class="text-lg font-semibold mt-0.5" th:text="${title}">Ôn luyện</h1>
+                        <p class="text-xs text-zinc-500 mt-0.5">
+                            Chọn đáp án rồi nhấn <strong>Kiểm tra</strong> để xem ngay đúng/sai và lời giải.
+                            Phím tắt: <kbd>1</kbd>–<kbd>6</kbd> chọn đáp án, <kbd>Enter</kbd> kiểm tra / câu tiếp.
+                        </p>
+                    </div>
+                    <div th:if="${mode == 'EXAM' and totalQuestions > 5}" class="flex items-center gap-1.5 text-xs">
+                        <span class="text-zinc-500">Luyện nhanh:</span>
+                        <a th:href="@{/student/practice/{id}(id=${exam.id}, count=10, shuffle=true)}" class="filter-tab">10 câu</a>
+                        <a th:if="${totalQuestions > 20}" th:href="@{/student/practice/{id}(id=${exam.id}, count=20, shuffle=true)}" class="filter-tab">20 câu</a>
+                        <a th:href="@{/student/practice/{id}(id=${exam.id}, shuffle=true)}" class="filter-tab">Tất cả (xáo trộn)</a>
+                    </div>
+                </div>
+
+                <!-- Tiến độ -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs text-zinc-500">
+                        <span id="progress-label">Câu 1/1</span>
+                        <span><span class="text-emerald-600 font-semibold" id="right-count">0</span> đúng ·
+                              <span class="text-rose-600 font-semibold" id="wrong-count">0</span> sai</span>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-zinc-900 dark:bg-zinc-200 transition-all" style="width:0%"></div>
+                    </div>
+                    <div id="dots" class="flex flex-wrap gap-1 pt-1"></div>
+                </div>
+
+                <!-- Thẻ câu hỏi -->
+                <div id="cards">
+                    <div th:each="q, stat : ${questions}" class="p-card hidden p-5 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-3 bg-white dark:bg-[#111114]"
+                         th:attr="data-qid=${q.id},data-type=${q.questionType.name()}">
+                        <p class="text-sm font-medium leading-relaxed whitespace-pre-line">
+                            <span class="text-zinc-500 mr-1" th:text="'Câu ' + ${stat.count} + '.'"></span><span th:text="${q.content}"></span>
+                        </p>
+                        <p th:if="${q.questionType.name() == 'MULTI_CHOICE'}" class="text-[11px] text-zinc-400">(Chọn tất cả đáp án đúng)</p>
+                        <div class="space-y-2" th:unless="${q.questionType.name() == 'TEXT'}">
+                            <label th:each="opt, os : ${optionsMap[q.id]}" th:attr="data-oid=${opt.id}"
+                                   class="p-opt flex items-center gap-2.5 p-2.5 rounded-md border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer text-xs">
+                                <input th:type="${q.questionType.name() == 'MULTI_CHOICE' ? 'checkbox' : 'radio'}"
+                                       th:name="'pq_' + ${q.id}" th:value="${opt.id}" class="accent-zinc-900 dark:accent-zinc-100">
+                                <span class="font-semibold text-zinc-500" th:text="${T(java.lang.Character).toString(65 + os.index)} + '.'">A.</span>
+                                <span th:text="${opt.content}"></span>
+                                <span class="p-mark ml-auto font-semibold"></span>
+                            </label>
+                        </div>
+                        <textarea th:if="${q.questionType.name() == 'TEXT'}" rows="3" class="form-input" placeholder="Tự luận: viết câu trả lời để tự luyện (không chấm tự động)"></textarea>
+                        <div class="p-feedback hidden p-3 rounded-md text-xs leading-relaxed"></div>
+                    </div>
+                </div>
+
+                <div id="nav-buttons" class="flex items-center justify-between gap-2">
+                    <button type="button" id="btn-prev" class="btn btn-secondary">← Câu trước</button>
+                    <div class="flex gap-2">
+                        <button type="button" id="btn-check" class="btn btn-primary">Kiểm tra</button>
+                        <button type="button" id="btn-next" class="btn btn-secondary">Câu tiếp →</button>
+                    </div>
+                </div>
+
+                <!-- Tổng kết -->
+                <div id="summary" class="hidden p-6 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-4 text-center">
+                    <p class="text-xs text-zinc-500">Hoàn thành phiên ôn luyện</p>
+                    <p class="text-3xl font-bold tabular-nums"><span id="sum-right">0</span><span class="text-base text-zinc-400"> / <span id="sum-total">0</span> câu đúng</span></p>
+                    <p class="text-xs text-zinc-500" id="sum-time"></p>
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <button type="button" id="btn-retry-wrong" class="btn btn-primary">Làm lại các câu sai</button>
+                        <button type="button" id="btn-restart" class="btn btn-secondary">Làm lại từ đầu</button>
+                        <button th:if="${mode == 'EXAM'}" type="button" id="btn-save" class="btn btn-secondary">Lưu kết quả vào lịch sử</button>
+                        <a th:href="@{/student/exams}" class="btn btn-secondary">Về danh sách đề</a>
+                    </div>
+                </div>
+
+                <form th:if="${mode == 'EXAM'}" id="finish-form" th:action="@{/student/practice/{id}/finish(id=${exam.id})}" method="post" class="hidden"></form>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:inline="javascript">
+(function () {
+    const checkUrl = /*[[@{/api/student/practice/check}]]*/ '/api/student/practice/check';
+    const cards = [...document.querySelectorAll('.p-card')];
+    const state = cards.map(() => ({checked: false, correct: null}));
+    const startedAt = Date.now();
+    let order = cards.map((_, i) => i);   // các câu trong lượt hiện tại
+    let pos = 0;
+
+    const $ = id => document.getElementById(id);
+    const dotsBox = $('dots');
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+
+    function renderDots() {
+        dotsBox.innerHTML = '';
+        order.forEach((ci, k) => {
+            const st = state[ci];
+            const d = document.createElement('button');
+            d.type = 'button';
+            d.textContent = k + 1;
+            d.className = 'w-7 h-7 rounded text-[11px] font-medium border tabular-nums '
+                + (st.correct === true ? 'bg-emerald-500 text-white border-emerald-500'
+                : st.correct === false ? 'bg-rose-500 text-white border-rose-500'
+                : 'border-zinc-200 dark:border-zinc-700')
+                + (k === pos ? ' ring-2 ring-zinc-900 dark:ring-zinc-200' : '');
+            d.onclick = () => show(k);
+            dotsBox.appendChild(d);
+        });
+    }
+
+    function updateStats() {
+        const inRound = order.map(i => state[i]);
+        $('right-count').textContent = inRound.filter(s => s.correct === true).length;
+        $('wrong-count').textContent = inRound.filter(s => s.correct === false).length;
+        const done = inRound.filter(s => s.checked).length;
+        $('progress-bar').style.width = (order.length ? done * 100 / order.length : 0) + '%';
+    }
+
+    function show(k) {
+        pos = Math.max(0, Math.min(k, order.length - 1));
+        cards.forEach(c => c.classList.add('hidden'));
+        const card = cards[order[pos]];
+        card.classList.remove('hidden');
+        $('summary').classList.add('hidden');
+        $('nav-buttons').classList.remove('hidden');
+        $('progress-label').textContent = `Câu ${pos + 1}/${order.length}`;
+        const st = state[order[pos]];
+        $('btn-check').textContent = st.checked ? (pos === order.length - 1 ? 'Xem tổng kết' : 'Câu tiếp →') : 'Kiểm tra';
+        $('btn-prev').disabled = pos === 0;
+        renderDots();
+        updateStats();
+    }
+
+    function selectedIds(card) {
+        return [...card.querySelectorAll('input:checked')].map(i => i.value);
+    }
+
+    function check() {
+        const ci = order[pos];
+        const card = cards[ci];
+        const st = state[ci];
+        if (st.checked) { next(); return; }
+        const fb = card.querySelector('.p-feedback');
+
+        if (card.dataset.type === 'TEXT') {
+            st.checked = true;
+            st.correct = null;
+            fb.className = 'p-feedback p-3 rounded-md text-xs bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400';
+            fb.textContent = 'Câu tự luận không chấm tự động. Hãy đối chiếu với bài giảng hoặc hỏi giáo viên.';
+            fb.classList.remove('hidden');
+            show(pos);
+            return;
+        }
+        const sel = selectedIds(card);
+        if (sel.length === 0) { showToast('Hãy chọn một đáp án trước khi kiểm tra.', 'info'); return; }
+
+        const body = new URLSearchParams({questionId: card.dataset.qid});
+        sel.forEach(v => body.append('selected', v));
+        $('btn-check').disabled = true;
+        fetch(checkUrl, {method: 'POST', body, credentials: 'same-origin'})
+            .then(r => r.json().then(d => ({ok: r.ok, d})))
+            .then(({ok, d}) => {
+                if (!ok) { showToast(d.error || 'Không kiểm tra được câu này.', 'error'); return; }
+                st.checked = true;
+                st.correct = d.correct;
+                const correctIds = d.correctIds.map(String);
+                card.querySelectorAll('.p-opt').forEach(lb => {
+                    const oid = lb.dataset.oid;
+                    const input = lb.querySelector('input');
+                    input.disabled = true;
+                    const mark = lb.querySelector('.p-mark');
+                    if (correctIds.includes(oid)) {
+                        lb.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/40');
+                        mark.textContent = '✓'; mark.className = 'p-mark ml-auto font-semibold text-emerald-600';
+                    } else if (input.checked) {
+                        lb.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/40');
+                        mark.textContent = '✗'; mark.className = 'p-mark ml-auto font-semibold text-rose-600';
+                    }
+                });
+                fb.className = 'p-feedback p-3 rounded-md text-xs leading-relaxed ' + (d.correct
+                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : 'bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200');
+                fb.innerHTML = `<strong>${d.correct ? 'Chính xác!' : 'Chưa đúng.'}</strong>`
+                    + (d.explanation ? `<br><span class="whitespace-pre-line">Lời giải: ${esc(d.explanation)}</span>` : '');
+                fb.classList.remove('hidden');
+                show(pos);
+            })
+            .catch(() => showToast('Mất kết nối, hãy thử lại.', 'error'))
+            .finally(() => { $('btn-check').disabled = false; });
+    }
+
+    function next() {
+        if (pos < order.length - 1) show(pos + 1);
+        else finish();
+    }
+
+    function finish() {
+        cards.forEach(c => c.classList.add('hidden'));
+        $('nav-buttons').classList.add('hidden');
+        const inRound = order.map(i => state[i]);
+        $('sum-right').textContent = inRound.filter(s => s.correct === true).length;
+        $('sum-total').textContent = inRound.filter(s => s.correct !== null).length;
+        const sec = Math.round((Date.now() - startedAt) / 1000);
+        $('sum-time').textContent = `Thời gian: ${Math.floor(sec / 60)} phút ${sec % 60} giây`;
+        $('btn-retry-wrong').classList.toggle('hidden', !inRound.some(s => s.correct === false));
+        $('summary').classList.remove('hidden');
+        $('progress-label').textContent = 'Tổng kết';
+        renderDots();
+    }
+
+    function resetCard(ci) {
+        const card = cards[ci];
+        state[ci] = {checked: false, correct: null};
+        card.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; });
+        card.querySelectorAll('.p-opt').forEach(lb => {
+            lb.classList.remove('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/40', 'border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/40');
+            lb.querySelector('.p-mark').textContent = '';
+        });
+        card.querySelector('.p-feedback').classList.add('hidden');
+    }
+
+    $('btn-check').onclick = check;
+    $('btn-next').onclick = next;
+    $('btn-prev').onclick = () => show(pos - 1);
+    $('btn-restart').onclick = () => { cards.forEach((_, i) => resetCard(i)); order = cards.map((_, i) => i); show(0); };
+    $('btn-retry-wrong').onclick = () => {
+        const wrong = order.filter(i => state[i].correct === false);
+        wrong.forEach(resetCard);
+        order = wrong;
+        show(0);
+    };
+
+    const saveBtn = $('btn-save');
+    if (saveBtn) saveBtn.onclick = () => {
+        const f = $('finish-form');
+        f.innerHTML = '';
+        const add = (n, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
+        cards.forEach((card, ci) => {
+            if (!state[ci].checked) return;
+            add('asked_' + card.dataset.qid, '1');
+            selectedIds(card).forEach(v => add('q_' + card.dataset.qid, v));
+            const ta = card.querySelector('textarea');
+            if (ta && ta.value.trim()) add('q_' + card.dataset.qid, ta.value);
+        });
+        add('elapsedSeconds', Math.round((Date.now() - startedAt) / 1000));
+        f.submit();
+    };
+
+    document.addEventListener('keydown', e => {
+        if ($('summary').classList.contains('hidden') === false) return;
+        if (e.target.tagName === 'TEXTAREA') return;
+        const card = cards[order[pos]];
+        if (/^[1-6]$/.test(e.key)) {
+            const inputs = card.querySelectorAll('input');
+            const inp = inputs[parseInt(e.key, 10) - 1];
+            if (inp && !inp.disabled) { inp.type === 'checkbox' ? (inp.checked = !inp.checked) : (inp.checked = true); }
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            check();
+        } else if (e.key === 'ArrowRight') next();
+        else if (e.key === 'ArrowLeft') show(pos - 1);
+    });
+
+    if (cards.length) show(0);
+})();
+</script>
+</body>
+</html>

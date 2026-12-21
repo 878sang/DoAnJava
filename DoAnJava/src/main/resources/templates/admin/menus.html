@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Quản lý Menu điều hướng')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('menus')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Menu điều hướng')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-5xl mx-auto space-y-5">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <div>
+                        <h1 class="text-lg font-semibold">Menu điều hướng động (Menu Builder)</h1>
+                        <p class="text-xs text-zinc-500 mt-0.5">Tùy chỉnh thanh điều hướng hiển thị cho Học sinh và Giáo viên.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <form th:action="@{/admin/menus/reset}" method="post" onsubmit="return confirm('Khôi phục toàn bộ menu về mặc định?')">
+                            <button type="submit" class="btn btn-secondary text-xs">Khôi phục mặc định</button>
+                        </form>
+                        <button type="button" onclick="openModal('modal-create-menu')" class="btn btn-primary text-xs">+ Thêm mục menu</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                    <table class="data-table w-full text-left border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="py-2.5 px-3">Vai trò</th>
+                                <th class="py-2.5 px-3">Thứ tự</th>
+                                <th class="py-2.5 px-3">Tiêu đề</th>
+                                <th class="py-2.5 px-3">Đường dẫn URL</th>
+                                <th class="py-2.5 px-3">Icon</th>
+                                <th class="py-2.5 px-3">Trạng thái</th>
+                                <th class="py-2.5 px-3 text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-xs">
+                            <tr th:each="m : ${menus}">
+                                <td class="py-2.5 px-3 font-semibold" th:text="${m.role}">STUDENT</td>
+                                <td class="py-2.5 px-3 tabular-nums" th:text="${m.sortOrder}">0</td>
+                                <td class="py-2.5 px-3 font-medium" th:text="${m.title}">Mục</td>
+                                <td class="py-2.5 px-3 font-mono text-zinc-500" th:text="${m.url}">/url</td>
+                                <td class="py-2.5 px-3 font-mono text-zinc-500" th:text="${m.icon}">circle</td>
+                                <td class="py-2.5 px-3">
+                                    <span th:if="${m.active}" class="text-emerald-600 font-medium">Hiển thị</span>
+                                    <span th:unless="${m.active}" class="text-zinc-400">Đang ẩn</span>
+                                </td>
+                                <td class="py-2.5 px-3 text-right space-x-1">
+                                    <form th:action="@{/admin/menus/{id}/toggle(id=${m.id})}" method="post" class="inline">
+                                        <button type="submit" class="btn btn-secondary text-xs py-1 px-2" th:text="${m.active ? 'Ẩn' : 'Hiện'}"></button>
+                                    </form>
+                                    <form th:action="@{/admin/menus/{id}/delete(id=${m.id})}" method="post" class="inline">
+                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div id="modal-create-menu" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+            <h3 class="font-semibold text-sm">Thêm mục menu mới</h3>
+            <button type="button" onclick="closeModal('modal-create-menu')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form th:action="@{/admin/menus}" method="post" class="space-y-3.5">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="form-label">Vai trò áp dụng</label>
+                    <select name="role" class="form-input">
+                        <option value="STUDENT">Học sinh (STUDENT)</option>
+                        <option value="TEACHER">Giáo viên (TEACHER)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Thứ tự sắp xếp</label>
+                    <input name="sortOrder" type="number" value="10" class="form-input">
+                </div>
+            </div>
+            <div>
+                <label class="form-label">Tiêu đề hiển thị</label>
+                <input name="title" type="text" required placeholder="VD: Thư viện đề cương" class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Đường dẫn URL</label>
+                <input name="url" type="text" required placeholder="VD: /student/documents" class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Tên Lucide Icon</label>
+                <input name="icon" type="text" value="book-open" placeholder="VD: book-open, bell, star..." class="form-input">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('modal-create-menu')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Thêm menu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

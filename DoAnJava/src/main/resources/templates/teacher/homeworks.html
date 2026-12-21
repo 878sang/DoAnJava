@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Quản lý Bài tập')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('homeworks')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Bài tập về nhà')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-6xl mx-auto space-y-5">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <div>
+                        <h1 class="text-lg font-semibold">Quản lý Bài tập về nhà</h1>
+                        <p class="text-xs text-zinc-500 mt-0.5">Hỗ trợ cả bài tập nộp tệp tự luận và phiếu trả lời trắc nghiệm tự chấm điểm.</p>
+                    </div>
+                    <button type="button" onclick="openModal('modal-create-hw')" class="btn btn-primary">+ Giao bài tập</button>
+                </div>
+
+                <!-- Thống kê bài nộp -->
+                <div class="grid grid-cols-3 gap-3.5">
+                    <div class="p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                        <p class="text-xs text-zinc-500">Tổng lượt nộp</p>
+                        <p class="text-lg font-bold mt-0.5 tabular-nums" th:text="${totalSubs}">0</p>
+                    </div>
+                    <div class="p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                        <p class="text-xs text-zinc-500">Đã chấm điểm</p>
+                        <p class="text-lg font-bold mt-0.5 tabular-nums text-emerald-600" th:text="${gradedSubs}">0</p>
+                    </div>
+                    <div class="p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                        <p class="text-xs text-zinc-500">Chờ chấm</p>
+                        <p class="text-lg font-bold mt-0.5 tabular-nums text-amber-600" th:text="${ungradedSubs}">0</p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                    <table class="data-table w-full text-left border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="py-2.5 px-3">Tiêu đề</th>
+                                <th class="py-2.5 px-3">Hình thức</th>
+                                <th class="py-2.5 px-3">Lớp</th>
+                                <th class="py-2.5 px-3">Hạn nộp</th>
+                                <th class="py-2.5 px-3 text-right">Đã nộp</th>
+                                <th class="py-2.5 px-3 text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-[13px]">
+                            <tr th:each="hw : ${homeworks}">
+                                <td class="py-2.5 px-3 font-medium" th:text="${hw.title}">Bài tập</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500"
+                                    th:text="${hw.submissionMode == 'answers' ? 'Phiếu trắc nghiệm (' + hw.questionCount + ' câu)' : 'Nộp tệp / Tự luận'}">File</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${hw.schoolClass != null ? hw.schoolClass.className : 'Chung'}">Lớp</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500 tabular-nums"
+                                    th:text="${hw.deadline != null ? #temporals.format(hw.deadline, 'dd/MM/yyyy HH:mm') : '—'}">Hạn</td>
+                                <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${hw.submissions.size()}">0</td>
+                                <td class="py-2.5 px-3 text-right space-x-1">
+                                    <a th:href="@{/teacher/homeworks/{id}(id=${hw.id})}" class="btn btn-secondary text-xs py-1 px-2">Bài nộp &amp; Điểm</a>
+                                    <form th:action="@{/teacher/homeworks/{id}/delete(id=${hw.id})}" method="post" class="inline" onsubmit="return confirm('Xóa bài tập này?')">
+                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div id="modal-create-hw" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+            <h3 class="font-semibold text-sm">Giao bài tập mới</h3>
+            <button type="button" onclick="closeModal('modal-create-hw')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form th:action="@{/teacher/homeworks}" method="post" enctype="multipart/form-data" class="space-y-3.5">
+            <div>
+                <label class="form-label">Tiêu đề <span class="text-rose-500">*</span></label>
+                <input name="title" type="text" required placeholder="VD: Bài tập tuần 5..." class="form-input">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="form-label">Hình thức nộp</label>
+                    <select id="hw-mode" name="submissionMode" onchange="document.getElementById('hw-key-wrap').classList.toggle('hidden', this.value !== 'answers')" class="form-input">
+                        <option value="file">Nộp tệp / Tự luận</option>
+                        <option value="answers">Phiếu trắc nghiệm tự chấm</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Lớp học</label>
+                    <select name="classId" class="form-input">
+                        <option value="">Tất cả</option>
+                        <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"></option>
+                    </select>
+                </div>
+            </div>
+            <div id="hw-key-wrap" class="hidden space-y-2">
+                <label class="form-label">Đáp án chuẩn (cách nhau dấu phẩy, VD: <code>A,B,C,D,A</code>)</label>
+                <input name="answerKey" type="text" placeholder="A,B,C,D,A" class="form-input font-mono uppercase">
+                <label class="flex items-center gap-1.5 text-xs cursor-pointer">
+                    <input type="checkbox" name="showAnswerToStudents" value="true" checked> Hiển thị đáp án cho học sinh sau khi nộp
+                </label>
+            </div>
+            <div>
+                <label class="form-label">Đính kèm tệp đề bài (PDF/Word - tùy chọn)</label>
+                <input name="attachmentFile" type="file" class="text-xs text-zinc-500 w-full">
+            </div>
+            <div>
+                <label class="form-label">Hạn nộp</label>
+                <input name="deadline" type="datetime-local" class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Mô tả yêu cầu</label>
+                <textarea name="description" rows="2" class="form-input"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('modal-create-hw')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Giao bài</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>
