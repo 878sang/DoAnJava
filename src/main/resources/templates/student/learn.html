@@ -32,6 +32,7 @@
                                    id="lesson-html5-video"
                                    th:src="@{${activeLesson.videoUrl}}"
                                    th:data-prevent-skip="${activeLesson.preventSkip}"
+                                   th:data-saved-position="${activePosition}"
                                    controls class="w-full h-full"></video>
                             <div th:if="${activeLesson.videoType.name() == 'NONE'}"
                                  class="w-full h-full flex flex-col items-center justify-center text-zinc-400 text-xs">
@@ -186,12 +187,46 @@
         const video = document.getElementById('lesson-html5-video');
         if (!video) return;
         const preventSkip = video.dataset.preventSkip === 'true';
-        let maxWatched = 0;
+        const lessonId = document.querySelector('[data-active-lesson-id]')?.dataset.activeLessonId;
+        let maxWatched = Number(video.dataset.savedPosition || 0);
+        let lastSaved = maxWatched;
+        let seekingBack = false;
         const triggered = new Set();
 
+        video.addEventListener('loadedmetadata', () => {
+            if (maxWatched > 0 && maxWatched < video.duration) video.currentTime = maxWatched;
+        });
+
+        function savePosition(force = false) {
+            if (!lessonId || (!force && Math.abs(video.currentTime - lastSaved) < 5)) return;
+            const position = Math.max(0, Math.floor(video.currentTime));
+            fetch(`/api/student/lessons/${lessonId}/video-position`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ position })
+            }).then(async response => {
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok && data.position != null) {
+                    seekingBack = true;
+                    video.currentTime = data.position;
+                    maxWatched = data.position;
+                    setTimeout(() => seekingBack = false, 0);
+                } else if (response.ok) {
+                    lastSaved = data.position ?? position;
+                    maxWatched = Math.max(maxWatched, lastSaved);
+                }
+            }).catch(() => {});
+        }
+
         video.addEventListener('timeupdate', () => {
-            if (video.currentTime > maxWatched + 1.5 && preventSkip) return;
+            if (seekingBack) return;
+            if (video.currentTime > maxWatched + 1.5 && preventSkip) {
+                seekingBack = true;
+                video.currentTime = maxWatched;
+                setTimeout(() => seekingBack = false, 0);
+                return;
+            }
             if (video.currentTime > maxWatched) maxWatched = video.currentTime;
+            savePosition();
 
             document.querySelectorAll('.video-checkpoint').forEach(cp => {
                 const ts = parseInt(cp.dataset.ts, 10);
@@ -204,10 +239,16 @@
             });
         });
 
+        video.addEventListener('pause', () => savePosition(true));
+        window.addEventListener('beforeunload', () => savePosition(true));
+
         if (preventSkip) {
             video.addEventListener('seeking', () => {
+                if (seekingBack) return;
                 if (video.currentTime > maxWatched + 2) {
+                    seekingBack = true;
                     video.currentTime = maxWatched;
+                    setTimeout(() => seekingBack = false, 0);
                     showToast('Bài giảng bật chế độ chống tua nhanh!', 'warning');
                 }
             });
