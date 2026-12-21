@@ -11,4 +11,5 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
     List<AppNotification> findBySenderOrderByCreatedAtDesc(User sender);
     List<AppNotification> findBySenderIsNotNullOrderByCreatedAtDesc();
     long countByUserAndReadFalse(User user);
+    long deleteByUserAndReadTrue(User user);
 }

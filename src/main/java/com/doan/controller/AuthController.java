@@ -216,7 +216,9 @@ public class AuthController {
     // ==================== CONTACT ====================
 
     @GetMapping("/contact")
-    public String contactPage() {
+    @Transactional(readOnly = true)
+    public String contactPage(HttpSession session, Model model) {
+        model.addAttribute("myFeedbacks", feedbackRepo.findByUserOrderByCreatedAtDesc(currentUser(session)));
         return "contact";
     }
 
@@ -245,6 +247,8 @@ public class AuthController {
     @GetMapping("/notifications")
     @Transactional(readOnly = true)
     public String notificationsPage(@RequestParam(defaultValue = "inbox") String tab,
+                                    @RequestParam(defaultValue = "all") String filter,
+                                    @RequestParam(defaultValue = "ALL") String type,
                                     HttpSession session,
                                     Model model) {
         User user = currentUser(session);
@@ -256,6 +260,16 @@ public class AuthController {
                     ? notificationRepo.findBySenderIsNotNullOrderByCreatedAtDesc()
                     : notificationRepo.findBySenderOrderByCreatedAtDesc(user))
                 : notificationRepo.findByUserOrderByCreatedAtDesc(user);
+
+        if ("inbox".equals(activeTab) && "unread".equalsIgnoreCase(filter)) {
+            list = list.stream().filter(n -> !n.isRead()).toList();
+        }
+        if (!"ALL".equalsIgnoreCase(type)) {
+            list = list.stream().filter(n -> type.equalsIgnoreCase(n.getType())).toList();
+        }
+        model.addAttribute("filter", filter);
+        model.addAttribute("typeFilter", type);
+        model.addAttribute("unreadCount", notificationRepo.countByUserAndReadFalse(user));
 
         if (canSend) {
             List<SchoolClass> classes = user.getRole() == User.Role.ADMIN
@@ -360,6 +374,26 @@ public class AuthController {
 
         ra.addFlashAttribute("successMessage", "Đã gửi thông báo tới " + batch.size() + " người nhận.");
         return "redirect:/notifications?tab=sent";
+    }
+
+    @PostMapping("/notifications/read-all")
+    @Transactional
+    public String markAllRead(HttpSession session, RedirectAttributes ra) {
+        User user = currentUser(session);
+        List<AppNotification> unread = notificationRepo.findByUserOrderByCreatedAtDesc(user).stream()
+                .filter(n -> !n.isRead()).toList();
+        unread.forEach(n -> n.setRead(true));
+        notificationRepo.saveAll(unread);
+        ra.addFlashAttribute("successMessage", "Đã đánh dấu " + unread.size() + " thông báo là đã đọc.");
+        return "redirect:/notifications";
+    }
+
+    @PostMapping("/notifications/delete-read")
+    @Transactional
+    public String deleteReadNotifications(HttpSession session, RedirectAttributes ra) {
+        long removed = notificationRepo.deleteByUserAndReadTrue(currentUser(session));
+        ra.addFlashAttribute("infoMessage", "Đã xóa " + removed + " thông báo đã đọc.");
+        return "redirect:/notifications";
     }
 
     @PostMapping("/notifications/{id}/read")
