@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Quản trị Hệ thống')}"></head>
-<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('dashboard')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -11,51 +11,95 @@
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
                 <div>
-                    <h1 class="text-lg font-semibold">Tổng quan hệ thống</h1>
-                    <p class="text-xs text-zinc-500 mt-0.5">Số liệu toàn cục và người dùng mới đăng ký.</p>
+                    <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100">Tổng quan hệ thống</h1>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Số liệu toàn cục và người dùng mới đăng ký trên nền tảng.</p>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                    <a th:href="@{/admin/users}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:border-zinc-400">
-                        <p class="text-xs text-zinc-500">Tổng người dùng</p>
-                        <p class="text-xl font-bold mt-1 tabular-nums" th:text="${totalUsers}">0</p>
-                        <p class="text-[11px] text-zinc-400 mt-1" th:text="${teacherCount} + ' GV • ' + ${studentCount} + ' HS'"></p>
+                <!-- Thẻ KPI thống kê -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <a th:href="@{/admin/users}"
+                       class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Tổng người dùng</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${totalUsers}">0</p>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1" th:text="${teacherCount} + ' GV • ' + ${studentCount} + ' HS'"></p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
                     </a>
-                    <a th:href="@{/admin/classes}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:border-zinc-400">
-                        <p class="text-xs text-zinc-500">Lớp học</p>
-                        <p class="text-xl font-bold mt-1 tabular-nums" th:text="${classCount}">0</p>
+
+                    <a th:href="@{/admin/classes}"
+                       class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Lớp học</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${classCount}">0</p>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Đang hoạt động</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="school" class="w-5 h-5"></i>
+                        </div>
                     </a>
-                    <a th:href="@{/admin/courses}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:border-zinc-400">
-                        <p class="text-xs text-zinc-500">Khóa học</p>
-                        <p class="text-xl font-bold mt-1 tabular-nums" th:text="${courseCount}">0</p>
+
+                    <a th:href="@{/admin/courses}"
+                       class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Khóa học</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${courseCount}">0</p>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Video &amp; Bài giảng</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="play-square" class="w-5 h-5"></i>
+                        </div>
                     </a>
-                    <a th:href="@{/admin/exams}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:border-zinc-400">
-                        <p class="text-xs text-zinc-500">Đề thi &amp; Bài tập</p>
-                        <p class="text-xl font-bold mt-1 tabular-nums" th:text="${examCount + homeworkCount}">0</p>
+
+                    <a th:href="@{/admin/exams}"
+                       class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Đề thi &amp; Bài tập</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${examCount + homeworkCount}">0</p>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1" th:text="${examCount} + ' đề • ' + ${homeworkCount} + ' bài tập'"></p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                        </div>
                     </a>
                 </div>
 
-                <div class="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
-                    <div class="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                        <h2 class="text-sm font-semibold">Người dùng gần đây</h2>
-                        <a th:href="@{/admin/users}" class="text-xs text-blue-600 hover:underline">Quản lý tất cả</a>
+                <!-- Bảng người dùng gần đây -->
+                <div class="surface-card overflow-hidden">
+                    <div class="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
+                        <h2 class="text-base font-semibold text-slate-900 dark:text-zinc-100">Người dùng gần đây</h2>
+                        <a th:href="@{/admin/users}" class="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">Quản lý tất cả →</a>
                     </div>
-                    <table class="data-table w-full text-left border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="py-2 px-4">Họ tên</th>
-                                <th class="py-2 px-4">Email</th>
-                                <th class="py-2 px-4">Vai trò</th>
-                            </tr>
-                        </thead>
-                        <tbody class="text-xs">
-                            <tr th:each="u : ${recentUsers}">
-                                <td class="py-2.5 px-4 font-medium" th:text="${u.fullName}">Tên</td>
-                                <td class="py-2.5 px-4 text-zinc-500" th:text="${u.email}">Email</td>
-                                <td class="py-2.5 px-4" th:text="${u.role}">STUDENT</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div class="overflow-x-auto">
+                        <table class="data-table w-full text-left border-collapse">
+                            <thead>
+                                <tr>
+                                    <th>Họ và tên</th>
+                                    <th>Email</th>
+                                    <th>Vai trò</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm">
+                                <tr th:each="u : ${recentUsers}">
+                                    <td>
+                                        <div class="flex items-center gap-3">
+                                            <span class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center justify-center shrink-0"
+                                                  th:text="${u.initials}">U</span>
+                                            <span class="font-medium text-slate-900 dark:text-zinc-100" th:text="${u.fullName}">Tên</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-zinc-500 dark:text-zinc-400" th:text="${u.email}">Email</td>
+                                    <td>
+                                        <span th:if="${u.role.name() == 'STUDENT'}" class="badge badge-blue">Học sinh</span>
+                                        <span th:if="${u.role.name() == 'TEACHER'}" class="badge badge-purple">Giáo viên</span>
+                                        <span th:if="${u.role.name() == 'ADMIN'}" class="badge badge-rose">Quản trị viên</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <footer th:replace="~{fragments/footer :: footer}"></footer>

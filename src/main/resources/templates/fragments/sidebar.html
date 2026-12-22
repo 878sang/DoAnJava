@@ -4,102 +4,104 @@
 <th:block th:fragment="sidebar(activeKey)">
     <div id="mobile-sidebar-backdrop"
          onclick="closeMobileSidebar()"
-         class="hidden fixed inset-0 bg-black/35 z-40 lg:hidden"></div>
+         class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-40 lg:hidden"></div>
 
     <aside id="app-sidebar"
            class="app-sidebar fixed lg:static inset-y-0 left-0 z-50 flex flex-col justify-between shrink-0 select-none transform -translate-x-full lg:translate-x-0">
 
         <div class="flex flex-col flex-1 overflow-y-auto custom-scrollbar">
             <!-- Brand -->
-            <div class="h-14 px-4 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800 shrink-0">
+            <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800 shrink-0">
                 <a th:href="@{/}" class="flex items-center gap-2.5 min-w-0">
-                    <img th:if="${siteLogoUrl != null and !siteLogoUrl.isBlank()}" th:src="${siteLogoUrl}" alt="Logo" class="w-7 h-7 rounded object-contain shrink-0">
+                    <img th:if="${siteLogoUrl != null and !siteLogoUrl.isBlank()}" th:src="${siteLogoUrl}" alt="Logo" class="w-8 h-8 rounded-lg object-contain shrink-0">
                     <div th:unless="${siteLogoUrl != null and !siteLogoUrl.isBlank()}"
-                         class="w-7 h-7 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center shrink-0">
+                         class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
                         <i data-lucide="graduation-cap" class="w-4 h-4"></i>
                     </div>
-                    <span class="sidebar-label font-semibold text-sm tracking-tight text-zinc-900 dark:text-zinc-100 truncate"
-                          th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</span>
+                    <div class="sidebar-label min-w-0">
+                        <span class="font-bold text-base tracking-tight text-slate-900 dark:text-zinc-100 block truncate leading-tight"
+                              th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</span>
+                        <span class="text-[11px] text-slate-500 dark:text-zinc-400 block truncate">Nền tảng học tập trực tuyến</span>
+                    </div>
                 </a>
                 <button type="button" onclick="closeMobileSidebar()" aria-label="Đóng menu" class="lg:hidden btn-icon">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <nav class="px-2.5 pt-3 space-y-0.5" aria-label="Điều hướng chính" th:if="${currentUser != null}">
+            <nav class="px-3 pt-4 space-y-1" aria-label="Điều hướng chính" th:if="${currentUser != null}">
 
-                <!-- DYNAMIC MENU CHO STUDENT & TEACHER (Quản lý từ Admin Menu Builder) -->
+                <!-- DYNAMIC MENU CHO STUDENT & TEACHER -->
                 <th:block th:if="${(currentUser.role.name() == 'STUDENT' or currentUser.role.name() == 'TEACHER') and dynamicMenus != null and !#lists.isEmpty(dynamicMenus)}">
-                    <p class="sidebar-section-title px-2.5 text-[11px] font-medium text-zinc-400 mb-1.5"
+                    <p class="sidebar-section-title px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2"
                        th:text="${currentUser.role.name() == 'TEACHER' ? 'Giảng dạy' : 'Học tập'}">Menu</p>
                     <a th:each="m : ${dynamicMenus}"
                        th:href="@{${m.url}}"
                        class="nav-item"
                        th:classappend="${currentUri != null and currentUri.startsWith(m.url)} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5">
-                            <i th:attr="data-lucide=${m.icon}" class="w-4 h-4 text-zinc-500"></i>
-                            <span class="sidebar-label" th:text="${m.title}">Mục</span>
+                        <span class="flex items-center gap-3 min-w-0">
+                            <i th:attr="data-lucide=${m.icon}" class="w-4 h-4 shrink-0"></i>
+                            <span class="sidebar-label truncate" th:text="${m.title}">Mục</span>
                         </span>
                     </a>
                 </th:block>
 
                 <!-- ADMIN MENU -->
                 <th:block th:if="${currentUser.role.name() == 'ADMIN'}">
-                    <p class="sidebar-section-title px-2.5 text-[11px] font-medium text-zinc-400 mb-1.5">Quản trị hệ thống</p>
+                    <p class="sidebar-section-title px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2">Quản trị hệ thống</p>
                     <a th:href="@{/admin/dashboard}" class="nav-item" th:classappend="${activeKey == 'dashboard'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Tổng quan</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Tổng quan</span></span>
                     </a>
                     <a th:href="@{/admin/users}" class="nav-item" th:classappend="${activeKey == 'users'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="users" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Người dùng</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="users" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Người dùng</span></span>
                     </a>
                     <a th:href="@{/admin/classes}" class="nav-item" th:classappend="${activeKey == 'classes'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="school" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Lớp học</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="school" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Lớp học</span></span>
                     </a>
                     <a th:href="@{/admin/courses}" class="nav-item" th:classappend="${activeKey == 'courses'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="play-square" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Khóa học</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="play-square" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Khóa học</span></span>
                     </a>
                     <a th:href="@{/admin/exams}" class="nav-item" th:classappend="${activeKey == 'exams'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="file-check-2" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Đề thi</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="file-check-2" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Đề thi</span></span>
                     </a>
                     <a th:href="@{/admin/homeworks}" class="nav-item" th:classappend="${activeKey == 'homeworks'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="clipboard-list" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Bài tập</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Bài tập</span></span>
                     </a>
                     <a th:href="@{/admin/documents}" class="nav-item" th:classappend="${activeKey == 'documents'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="book-open" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Tài liệu</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="book-open" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Tài liệu</span></span>
                     </a>
                     <a th:href="@{/notifications}" class="nav-item" th:classappend="${activeKey == 'notifications'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="bell" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Thông báo</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="bell" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Thông báo</span></span>
                     </a>
                     <a th:href="@{/admin/contacts}" class="nav-item" th:classappend="${activeKey == 'contacts'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="inbox" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Phản hồi</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="inbox" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Phản hồi</span></span>
                     </a>
                     <a th:href="@{/admin/menus}" class="nav-item" th:classappend="${activeKey == 'menus'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="menu" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Menu điều hướng</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="menu" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Menu điều hướng</span></span>
                     </a>
                     <a th:href="@{/admin/settings}" class="nav-item" th:classappend="${activeKey == 'settings'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="settings" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Cài đặt</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="settings" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Cài đặt</span></span>
                     </a>
                 </th:block>
 
                 <!-- CHUNG -->
-                <div class="pt-4 mt-4 border-t border-zinc-200/70 dark:border-zinc-800 space-y-0.5">
+                <div class="pt-4 mt-4 border-t border-slate-200/80 dark:border-zinc-800 space-y-1">
                     <a th:href="@{/profile}" class="nav-item" th:classappend="${activeKey == 'profile'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="user-circle" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Hồ sơ cá nhân</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="user-circle" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Hồ sơ cá nhân</span></span>
                     </a>
                     <a th:if="${currentUser.role.name() != 'ADMIN'}" th:href="@{/contact}" class="nav-item" th:classappend="${activeKey == 'contact'} ? ' is-active' : ''">
-                        <span class="flex items-center gap-2.5"><i data-lucide="mail" class="w-4 h-4 text-zinc-500"></i><span class="sidebar-label">Liên hệ &amp; Góp ý</span></span>
+                        <span class="flex items-center gap-3"><i data-lucide="mail" class="w-4 h-4 shrink-0"></i><span class="sidebar-label">Liên hệ &amp; Góp ý</span></span>
                     </a>
                 </div>
             </nav>
         </div>
 
-        <div class="sidebar-storage p-3.5 border-t border-zinc-200/80 dark:border-zinc-800 shrink-0" th:if="${currentUser != null}">
-            <div class="flex items-center justify-between text-[11px] text-zinc-500">
-                <span>Vai trò</span>
-                <span class="font-semibold text-zinc-800 dark:text-zinc-200"
-                      th:text="${currentUser.role.name() == 'ADMIN' ? 'Quản trị viên' : (currentUser.role.name() == 'TEACHER' ? 'Giáo viên' : 'Học sinh')}">
-                    Học sinh
-                </span>
+        <div class="sidebar-storage p-4 border-t border-slate-200/80 dark:border-zinc-800 shrink-0" th:if="${currentUser != null}">
+            <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500 dark:text-zinc-400">Vai trò</span>
+                <span th:if="${currentUser.role.name() == 'ADMIN'}" class="badge badge-rose">Quản trị viên</span>
+                <span th:if="${currentUser.role.name() == 'TEACHER'}" class="badge badge-purple">Giáo viên</span>
+                <span th:if="${currentUser.role.name() == 'STUDENT'}" class="badge badge-blue">Học sinh</span>
             </div>
         </div>
     </aside>

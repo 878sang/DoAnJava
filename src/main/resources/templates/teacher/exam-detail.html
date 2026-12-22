@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${exam.title})}"></head>
-<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('exams')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">

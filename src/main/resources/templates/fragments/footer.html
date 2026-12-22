@@ -2,9 +2,9 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
 <footer th:fragment="footer"
-        class="mt-10 pt-4 border-t border-zinc-200/70 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
-    <p>© 2026 DocuVault</p>
-    <p>Hệ thống Quản lý Tài liệu</p>
+        class="mt-10 pt-5 border-t border-slate-200/80 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
+    <p>© 2026 <span class="font-semibold text-slate-700 dark:text-zinc-200" th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</span></p>
+    <p>Nền tảng học tập trực tuyến</p>
 </footer>
 </body>
 </html>

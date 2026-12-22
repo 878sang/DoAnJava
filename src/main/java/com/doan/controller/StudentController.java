@@ -43,6 +43,28 @@ public class StudentController {
         return userRepo.findById(id).orElseThrow();
     }
 
+    // ==================== 0. ALIAS REDIRECTS (TƯƠNG THÍCH MENU DB CŨ) ====================
+
+    @GetMapping("/home")
+    public String legacyHome() {
+        return "redirect:/student/exams";
+    }
+
+    @GetMapping("/homework")
+    public String legacyHomework() {
+        return "redirect:/student/homeworks";
+    }
+
+    @GetMapping("/document-market")
+    public String legacyDocumentMarket() {
+        return "redirect:/student/documents";
+    }
+
+    @GetMapping("/contact")
+    public String legacyContact() {
+        return "redirect:/contact";
+    }
+
     // ==================== 1. KHÓA HỌC & PHÒNG HỌC VIDEO ====================
 
     @GetMapping("/courses")

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Kết quả & Thống kê')}"></head>
-<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('stats')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -9,49 +9,69 @@
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
             <div class="max-w-5xl mx-auto space-y-6">
                 <div>
-                    <h1 class="text-lg font-semibold">Kết quả &amp; Thống kê học tập</h1>
-                    <p class="text-xs text-zinc-500 mt-0.5">Tổng hợp điểm số các bài thi, khóa học và bài tập đã nộp.</p>
+                    <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100">Kết quả &amp; Thống kê học tập</h1>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tổng hợp điểm số các bài thi, khóa học đã ghi danh và bài tập đã nộp.</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg">
-                        <p class="text-xs text-zinc-500">Điểm trung bình (thang 10)</p>
-                        <p class="text-2xl font-bold mt-1 tabular-nums" th:text="${avgScore}">0.00</p>
+                    <div class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Điểm trung bình (thang 10)</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${avgScore}">0.00</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="award" class="w-5 h-5"></i>
+                        </div>
                     </div>
-                    <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg">
-                        <p class="text-xs text-zinc-500">Khóa học đã ghi danh</p>
-                        <p class="text-2xl font-bold mt-1 tabular-nums" th:text="${enrolledCount}">0</p>
+
+                    <div class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Khóa học đã ghi danh</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${enrolledCount}">0</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="play-square" class="w-5 h-5"></i>
+                        </div>
                     </div>
-                    <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg">
-                        <p class="text-xs text-zinc-500">Bài tập đã nộp</p>
-                        <p class="text-2xl font-bold mt-1 tabular-nums" th:text="${submissionCount}">0</p>
+
+                    <div class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Bài tập đã nộp</p>
+                            <p class="text-2xl font-bold mt-1.5 tabular-nums text-slate-900 dark:text-zinc-100" th:text="${submissionCount}">0</p>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                        </div>
                     </div>
                 </div>
 
-                <div>
-                    <h2 class="text-sm font-semibold mb-3">Lịch sử làm bài thi</h2>
-                    <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                <div class="surface-card overflow-hidden">
+                    <div class="px-5 py-4 border-b border-[var(--border-color)]">
+                        <h2 class="text-base font-semibold text-slate-900 dark:text-zinc-100">Lịch sử làm bài thi</h2>
+                    </div>
+                    <div class="overflow-x-auto">
                         <table class="data-table w-full text-left border-collapse">
                             <thead>
                                 <tr>
-                                    <th class="py-2.5 px-3">Đề thi</th>
-                                    <th class="py-2.5 px-3">Thời gian nộp</th>
-                                    <th class="py-2.5 px-3 text-right">Điểm số</th>
-                                    <th class="py-2.5 px-3 text-right">Chi tiết</th>
+                                    <th>Đề thi</th>
+                                    <th>Thời gian nộp</th>
+                                    <th class="text-right">Điểm số</th>
+                                    <th class="text-right">Chi tiết</th>
                                 </tr>
                             </thead>
-                            <tbody class="text-[13px]">
+                            <tbody class="text-sm">
                                 <tr th:if="${#lists.isEmpty(attempts)}">
-                                    <td colspan="4" class="py-8 text-center text-xs text-zinc-400">Chưa có lượt làm bài nào.</td>
+                                    <td colspan="4" class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">Chưa có lượt làm bài nào.</td>
                                 </tr>
                                 <tr th:each="a : ${attempts}">
-                                    <td class="py-2.5 px-3 font-medium" th:text="${a.exam.title}">Đề thi</td>
-                                    <td class="py-2.5 px-3 text-xs text-zinc-500 tabular-nums"
+                                    <td class="font-medium text-slate-900 dark:text-zinc-100" th:text="${a.exam.title}">Đề thi</td>
+                                    <td class="text-zinc-500 dark:text-zinc-400 tabular-nums"
                                         th:text="${a.submitTime != null ? #temporals.format(a.submitTime, 'dd/MM/yyyy HH:mm') : '—'}"></td>
-                                    <td class="py-2.5 px-3 text-right font-semibold tabular-nums"
-                                        th:text="${a.totalScore} + ' / ' + ${a.maxPossibleScore}">0 / 10</td>
-                                    <td class="py-2.5 px-3 text-right">
-                                        <a th:href="@{/student/attempts/{id}/result(id=${a.id})}" class="text-xs text-blue-600 hover:underline">Xem lại</a>
+                                    <td class="text-right font-semibold tabular-nums">
+                                        <span class="badge badge-blue" th:text="${a.totalScore} + ' / ' + ${a.maxPossibleScore}">0 / 10</span>
+                                    </td>
+                                    <td class="text-right">
+                                        <a th:href="@{/student/attempts/{id}/result(id=${a.id})}" class="font-medium text-blue-600 dark:text-blue-400 hover:underline">Xem lại</a>
                                     </td>
                                 </tr>
                             </tbody>

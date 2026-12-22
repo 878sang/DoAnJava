@@ -1,76 +1,202 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${exam.title})}"></head>
-<body class="bg-zinc-50 dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased">
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased">
 
 <!-- Thanh trên cố định khi làm bài -->
-<header class="sticky top-0 z-30 h-14 bg-white dark:bg-[#111114] border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-8 flex items-center justify-between">
+<header class="sticky top-0 z-30 h-16 bg-[var(--bg-surface)] border-b border-[var(--border-color)] px-4 sm:px-8 flex items-center justify-between gap-4 shadow-xs">
     <div class="min-w-0">
-        <h1 class="font-semibold text-sm truncate" th:text="${exam.title}">Tên bài thi</h1>
-        <p class="text-[11px] text-zinc-400" th:text="${exam.questions.size()} + ' câu hỏi'"></p>
+        <h1 class="font-semibold text-base text-slate-900 dark:text-zinc-100 truncate" th:text="${exam.title}">Tên bài thi</h1>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400" th:text="${questions.size()} + ' câu hỏi'"></p>
     </div>
     <div class="flex items-center gap-3 shrink-0">
-        <div th:if="${exam.strict}" class="hidden sm:flex items-center gap-1.5 text-xs text-amber-600">
+        <div th:if="${exam.strict}" class="hidden sm:flex items-center gap-1.5 badge badge-amber py-1 px-2.5">
             <i data-lucide="shield-alert" class="w-4 h-4"></i>
             <span>Vi phạm: <strong id="cheat-count">0</strong></span>
         </div>
-        <div class="px-3 py-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold tabular-nums">
+        <div class="px-3.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-sm font-bold tabular-nums flex items-center gap-1.5">
+            <i data-lucide="clock" class="w-4 h-4"></i>
             <span id="exam-timer" th:data-minutes="${exam.duration}">30:00</span>
         </div>
-        <button type="button" onclick="document.getElementById('exam-form').submit()" class="btn btn-primary text-xs">
+        <button type="button" onclick="openSubmitConfirmModal()" class="btn btn-primary">
+            <i data-lucide="send" class="w-4 h-4"></i>
             Nộp bài
         </button>
     </div>
 </header>
 
-<main class="max-w-3xl mx-auto px-4 py-8">
-    <form id="exam-form" th:action="@{/student/attempts/{id}/submit(id=${attempt.id})}" method="post" class="space-y-5">
-        <div th:each="q, stat : ${questions}"
-             class="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 space-y-3">
-            <div class="flex items-start justify-between gap-3">
-                <p class="text-sm font-medium leading-relaxed">
-                    <span class="font-semibold text-zinc-500 mr-1.5" th:text="'Câu ' + ${stat.count} + '.'">Câu 1.</span>
-                    <span th:text="${q.content}">Nội dung câu hỏi</span>
-                </p>
-                <span class="text-[11px] text-zinc-400 shrink-0 tabular-nums" th:text="${q.score} + ' điểm'">1.0 điểm</span>
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-7">
+    <form id="exam-form" th:action="@{/student/attempts/{id}/submit(id=${attempt.id})}" method="post"
+          class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- CỘT TRÁI (8/12): DANH SÁCH CÂU HỎI -->
+        <div class="lg:col-span-8 space-y-5">
+            <div th:each="q, stat : ${questions}"
+                 th:id="'question-card-' + ${stat.count}"
+                 th:data-q-index="${stat.count}"
+                 class="question-card surface-card p-6 space-y-4 scroll-mt-24">
+                <div class="flex items-start justify-between gap-3">
+                    <p class="text-base font-medium leading-relaxed text-slate-900 dark:text-zinc-100">
+                        <span class="font-bold text-blue-600 dark:text-blue-400 mr-1.5" th:text="'Câu ' + ${stat.count} + '.'">Câu 1.</span>
+                        <span th:text="${q.content}">Nội dung câu hỏi</span>
+                    </p>
+                    <span class="badge badge-blue shrink-0 tabular-nums" th:text="${q.score} + ' điểm'">1.0 điểm</span>
+                </div>
+
+                <!-- SINGLE_CHOICE -->
+                <div th:if="${q.questionType.name() == 'SINGLE_CHOICE'}" class="space-y-2.5 pt-1">
+                    <label th:each="opt : ${optionsMap[q.id]}"
+                           class="flex items-center gap-3 p-3.5 rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-hover)] has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/70 dark:has-[:checked]:bg-blue-950/30 cursor-pointer text-sm transition">
+                        <input type="radio" th:name="'q_' + ${q.id}" th:value="${opt.id}"
+                               th:data-q-index="${stat.count}"
+                               onchange="updateQuestionNav()"
+                               class="w-4 h-4 accent-blue-600 shrink-0">
+                        <span class="text-slate-800 dark:text-zinc-200 leading-snug" th:text="${opt.content}">Đáp án</span>
+                    </label>
+                </div>
+
+                <!-- MULTI_CHOICE -->
+                <div th:if="${q.questionType.name() == 'MULTI_CHOICE'}" class="space-y-2.5 pt-1">
+                    <p class="text-xs font-medium text-blue-600 dark:text-blue-400">(Có thể chọn nhiều đáp án đúng)</p>
+                    <label th:each="opt : ${optionsMap[q.id]}"
+                           class="flex items-center gap-3 p-3.5 rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-hover)] has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/70 dark:has-[:checked]:bg-blue-950/30 cursor-pointer text-sm transition">
+                        <input type="checkbox" th:name="'q_' + ${q.id}" th:value="${opt.id}"
+                               th:data-q-index="${stat.count}"
+                               onchange="updateQuestionNav()"
+                               class="w-4 h-4 accent-blue-600 shrink-0">
+                        <span class="text-slate-800 dark:text-zinc-200 leading-snug" th:text="${opt.content}">Đáp án</span>
+                    </label>
+                </div>
+
+                <!-- TEXT -->
+                <div th:if="${q.questionType.name() == 'TEXT'}" class="pt-1">
+                    <textarea th:name="'q_' + ${q.id}" rows="3"
+                              th:data-q-index="${stat.count}"
+                              oninput="updateQuestionNav()"
+                              placeholder="Nhập câu trả lời của bạn..."
+                              class="form-input"></textarea>
+                </div>
             </div>
 
-            <!-- SINGLE_CHOICE -->
-            <div th:if="${q.questionType.name() == 'SINGLE_CHOICE'}" class="space-y-2 pt-1">
-                <label th:each="opt : ${optionsMap[q.id]}"
-                       class="flex items-center gap-2.5 p-2.5 rounded-md border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer text-xs">
-                    <input type="radio" th:name="'q_' + ${q.id}" th:value="${opt.id}" class="accent-zinc-900 dark:accent-zinc-100">
-                    <span th:text="${opt.content}">Đáp án</span>
-                </label>
-            </div>
-
-            <!-- MULTI_CHOICE -->
-            <div th:if="${q.questionType.name() == 'MULTI_CHOICE'}" class="space-y-2 pt-1">
-                <p class="text-[11px] text-zinc-400">(Chọn nhiều đáp án đúng)</p>
-                <label th:each="opt : ${optionsMap[q.id]}"
-                       class="flex items-center gap-2.5 p-2.5 rounded-md border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer text-xs">
-                    <input type="checkbox" th:name="'q_' + ${q.id}" th:value="${opt.id}" class="accent-zinc-900 dark:accent-zinc-100">
-                    <span th:text="${opt.content}">Đáp án</span>
-                </label>
-            </div>
-
-            <!-- TEXT -->
-            <div th:if="${q.questionType.name() == 'TEXT'}" class="pt-1">
-                <textarea th:name="'q_' + ${q.id}" rows="3" placeholder="Nhập câu trả lời của bạn..." class="form-input"></textarea>
+            <div class="flex justify-end pt-2">
+                <button type="button" onclick="openSubmitConfirmModal()" class="btn btn-primary px-6 py-2.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    Hoàn thành &amp; Nộp bài
+                </button>
             </div>
         </div>
 
-        <div class="flex justify-end pt-2">
-            <button type="submit" class="btn btn-primary px-6 py-2.5">Hoàn thành &amp; Nộp bài</button>
-        </div>
+        <!-- CỘT PHẢI (4/12): BẢNG ĐIỀU HƯỚNG CÂU HỎI -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+            <div class="surface-card p-5 space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Bảng điều hướng câu hỏi</h2>
+                    <span class="badge badge-blue tabular-nums">
+                        <span id="answered-count">0</span> / <span id="total-questions-count" th:text="${questions.size()}">0</span>
+                    </span>
+                </div>
+
+                <!-- Thanh tiến độ làm bài -->
+                <div class="w-full h-2 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                    <div id="exam-progress-bar" class="h-full bg-blue-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+
+                <!-- Lưới số câu 1..N -->
+                <div class="grid grid-cols-5 gap-2">
+                    <button th:each="q, stat : ${questions}"
+                            type="button"
+                            th:id="'nav-q-' + ${stat.count}"
+                            th:data-target="'question-card-' + ${stat.count}"
+                            onclick="scrollToQuestion(this.dataset.target)"
+                            class="h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-sm font-semibold text-slate-700 dark:text-zinc-300 hover:border-blue-400 transition cursor-pointer tabular-nums"
+                            th:text="${stat.count}">1</button>
+                </div>
+
+                <div class="pt-3 border-t border-[var(--border-color)] flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-600 inline-block"></span> Đã làm</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border border-[var(--border-color)] bg-[var(--bg-app)] inline-block"></span> Chưa làm</span>
+                </div>
+
+                <button type="button" onclick="openSubmitConfirmModal()" class="btn btn-primary w-full py-2.5">
+                    Nộp bài ngay
+                </button>
+            </div>
+        </aside>
     </form>
 </main>
+
+<!-- Modal Xác nhận nộp bài -->
+<div id="modal-submit-exam" data-modal
+     onclick="if (event.target === this) closeModal('modal-submit-exam')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+            <i data-lucide="send" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-base font-semibold text-slate-900 dark:text-zinc-100">Xác nhận nộp bài thi?</h3>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
+            Bạn đã hoàn thành <strong id="modal-answered-count" class="text-blue-600 dark:text-blue-400">0</strong> / <strong id="modal-total-count" th:text="${questions.size()}">0</strong> câu hỏi.
+        </p>
+        <div id="modal-unanswered-warning" class="hidden mt-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium">
+            Vẫn còn <span id="modal-unanswered-count">0</span> câu chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài không?
+        </div>
+        <div class="flex justify-end gap-2 mt-6">
+            <button type="button" onclick="closeModal('modal-submit-exam')" class="btn btn-secondary">Tiếp tục làm</button>
+            <button type="button" onclick="document.getElementById('exam-form').submit()" class="btn btn-primary">Xác nhận nộp bài</button>
+        </div>
+    </div>
+</div>
 
 <script th:inline="javascript">
     const isStrict = /*[[${exam.strict}]]*/ false;
     const attemptId = /*[[${attempt.id}]]*/ 0;
+    const totalQuestions = /*[[${questions.size()}]]*/ 0;
     const timerEl = document.getElementById('exam-timer');
     let totalSeconds = (parseInt(timerEl.dataset.minutes, 10) || 30) * 60;
+
+    function scrollToQuestion(targetId) {
+        const el = document.getElementById(targetId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function updateQuestionNav() {
+        let answered = 0;
+        document.querySelectorAll('.question-card').forEach(card => {
+            const idx = card.dataset.qIndex;
+            const hasChecked = card.querySelector('input[type="radio"]:checked, input[type="checkbox"]:checked') !== null;
+            const textarea = card.querySelector('textarea');
+            const hasText = textarea !== null && textarea.value.trim().length > 0;
+            const isDone = hasChecked || hasText;
+
+            const navBtn = document.getElementById('nav-q-' + idx);
+            if (navBtn) {
+                if (isDone) {
+                    navBtn.className = 'h-10 rounded-lg border border-blue-600 bg-blue-600 text-white text-sm font-semibold transition cursor-pointer tabular-nums';
+                } else {
+                    navBtn.className = 'h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-sm font-semibold text-slate-700 dark:text-zinc-300 hover:border-blue-400 transition cursor-pointer tabular-nums';
+                }
+            }
+            if (isDone) answered++;
+        });
+
+        const countEl = document.getElementById('answered-count');
+        if (countEl) countEl.textContent = answered;
+
+        const bar = document.getElementById('exam-progress-bar');
+        if (bar && totalQuestions > 0) {
+            bar.style.width = Math.round((answered * 100) / totalQuestions) + '%';
+        }
+        return answered;
+    }
+
+    function openSubmitConfirmModal() {
+        const answered = updateQuestionNav();
+        const unanswered = Math.max(0, totalQuestions - answered);
+        document.getElementById('modal-answered-count').textContent = answered;
+        document.getElementById('modal-unanswered-count').textContent = unanswered;
+        document.getElementById('modal-unanswered-warning').classList.toggle('hidden', unanswered === 0);
+        openModal('modal-submit-exam');
+    }
 
     const interval = setInterval(() => {
         totalSeconds--;

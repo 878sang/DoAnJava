@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Quản lý Người dùng')}"></head>
-<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('users')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -10,71 +10,96 @@
             <div class="max-w-6xl mx-auto space-y-5">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-color)]">
                     <div>
-                        <h1 class="text-lg font-semibold">Quản lý Người dùng</h1>
-                        <p class="text-xs text-zinc-500 mt-0.5">Tìm kiếm, phân quyền và quản lý tài khoản toàn hệ thống.</p>
+                        <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100">Quản lý Người dùng</h1>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tìm kiếm, phân quyền và quản lý tài khoản toàn hệ thống.</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <form th:action="@{/admin/users}" method="get" class="flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <form th:action="@{/admin/users}" method="get" class="flex items-center gap-2">
                             <input type="hidden" name="role" th:value="${selectedRole}">
-                            <input name="q" th:value="${q}" type="text" placeholder="Tìm tên hoặc email..." class="form-input w-44 text-xs py-1.5">
-                            <button type="submit" class="btn btn-secondary text-xs py-1.5">Tìm</button>
+                            <input name="q" th:value="${q}" type="text" placeholder="Tìm tên hoặc email..." class="form-input w-52">
+                            <button type="submit" class="btn btn-secondary">Tìm</button>
                         </form>
-                        <div class="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200/60 dark:border-zinc-800">
+                        <div class="flex items-center bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-color)]">
                             <a th:href="@{/admin/users}" class="filter-tab" th:classappend="${selectedRole == 'ALL'} ? ' is-active' : ''">Tất cả</a>
                             <a th:href="@{/admin/users(role='STUDENT')}" class="filter-tab" th:classappend="${selectedRole == 'STUDENT'} ? ' is-active' : ''">Học sinh</a>
                             <a th:href="@{/admin/users(role='TEACHER')}" class="filter-tab" th:classappend="${selectedRole == 'TEACHER'} ? ' is-active' : ''">Giáo viên</a>
                             <a th:href="@{/admin/users(role='ADMIN')}" class="filter-tab" th:classappend="${selectedRole == 'ADMIN'} ? ' is-active' : ''">Admin</a>
                         </div>
-                        <button type="button" onclick="openModal('modal-create-user')" class="btn btn-primary">+ Thêm</button>
+                        <button type="button" onclick="openModal('modal-create-user')" class="btn btn-primary">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            Thêm người dùng
+                        </button>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
-                    <table class="data-table w-full text-left border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="py-2.5 px-3">Họ và tên</th>
-                                <th class="py-2.5 px-3">Email</th>
-                                <th class="py-2.5 px-3">SĐT</th>
-                                <th class="py-2.5 px-3">Vai trò</th>
-                                <th class="py-2.5 px-3 text-right">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody class="text-[13px]">
-                            <tr th:each="u : ${users}">
-                                <td class="py-2.5 px-3 font-medium" th:text="${u.fullName}">Tên</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${u.email}">Email</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${u.phone != null ? u.phone : '—'}">—</td>
-                                <td class="py-2.5 px-3 text-xs font-medium" th:text="${u.role}">STUDENT</td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
-                                    <button type="button"
-                                            th:data-id="${u.id}" th:data-name="${u.fullName}" th:data-role="${u.role}"
-                                            onclick="openEditUser(this)"
-                                            class="btn btn-secondary text-xs py-1 px-2">Sửa</button>
-                                    <form th:if="${currentUser.id != u.id}" th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" class="inline"
-                                          onsubmit="return confirm('Xóa tài khoản này?')">
-                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="surface-card overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="data-table w-full text-left border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="py-3 px-4">Họ và tên</th>
+                                    <th class="py-3 px-4">Email</th>
+                                    <th class="py-3 px-4">Số điện thoại</th>
+                                    <th class="py-3 px-4">Vai trò</th>
+                                    <th class="py-3 px-4 text-right">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm">
+                                <tr th:if="${#lists.isEmpty(users)}">
+                                    <td colspan="5" class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">Không tìm thấy người dùng phù hợp.</td>
+                                </tr>
+                                <tr th:each="u : ${users}">
+                                    <td class="py-3 px-4">
+                                        <div class="flex items-center gap-3">
+                                            <img th:if="${u.avatar != null and !u.avatar.isBlank()}"
+                                                 th:src="@{${u.avatar}}" alt="Avatar" class="w-9 h-9 rounded-lg object-cover shrink-0">
+                                            <span th:unless="${u.avatar != null and !u.avatar.isBlank()}"
+                                                  class="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center justify-center shrink-0"
+                                                  th:text="${u.initials}">U</span>
+                                            <span class="font-medium text-slate-900 dark:text-zinc-100" th:text="${u.fullName}">Tên</span>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 px-4 text-zinc-500 dark:text-zinc-400" th:text="${u.email}">Email</td>
+                                    <td class="py-3 px-4 text-zinc-500 dark:text-zinc-400 tabular-nums" th:text="${u.phone != null and !u.phone.isBlank() ? u.phone : '—'}">—</td>
+                                    <td class="py-3 px-4">
+                                        <span th:if="${u.role.name() == 'STUDENT'}" class="badge badge-blue">Học sinh</span>
+                                        <span th:if="${u.role.name() == 'TEACHER'}" class="badge badge-purple">Giáo viên</span>
+                                        <span th:if="${u.role.name() == 'ADMIN'}" class="badge badge-rose">Quản trị viên</span>
+                                    </td>
+                                    <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                                        <button type="button"
+                                                th:data-id="${u.id}" th:data-name="${u.fullName}" th:data-role="${u.role}"
+                                                onclick="openEditUser(this)"
+                                                class="btn btn-secondary text-xs py-1.5 px-3">Sửa</button>
+                                        <button th:if="${currentUser.id != u.id}" type="button"
+                                                th:data-id="${u.id}" th:data-name="${u.fullName}"
+                                                onclick="openDeleteUserModal(this)"
+                                                class="btn btn-danger text-xs py-1.5 px-3">Xóa</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
             </div>
         </main>
     </div>
 </div>
 
 <!-- Modal Tạo User -->
-<div id="modal-create-user" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h3 class="font-semibold text-sm">Thêm tài khoản mới</h3>
+<div id="modal-create-user" data-modal
+     onclick="if (event.target === this) closeModal('modal-create-user')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-semibold text-base text-slate-900 dark:text-zinc-100">Thêm tài khoản mới</h3>
             <button type="button" onclick="closeModal('modal-create-user')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <form th:action="@{/admin/users}" method="post" class="space-y-3.5">
+        <form th:action="@{/admin/users}" method="post" class="space-y-4">
             <div><label class="form-label">Họ và tên</label><input name="fullName" type="text" required class="form-input"></div>
             <div><label class="form-label">Email</label><input name="email" type="email" required class="form-input"></div>
             <div><label class="form-label">Mật khẩu</label><input name="password" type="password" minlength="6" required class="form-input"></div>
@@ -95,13 +120,15 @@
 </div>
 
 <!-- Modal Sửa User -->
-<div id="modal-edit-user" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h3 class="font-semibold text-sm">Cập nhật người dùng</h3>
+<div id="modal-edit-user" data-modal
+     onclick="if (event.target === this) closeModal('modal-edit-user')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-semibold text-base text-slate-900 dark:text-zinc-100">Cập nhật người dùng</h3>
             <button type="button" onclick="closeModal('modal-edit-user')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <form id="form-edit-user" method="post" class="space-y-3.5">
+        <form id="form-edit-user" method="post" class="space-y-4">
             <div><label class="form-label">Họ và tên</label><input id="edit-user-name" name="fullName" type="text" required class="form-input"></div>
             <div>
                 <label class="form-label">Vai trò</label>
@@ -123,12 +150,37 @@
     </div>
 </div>
 
+<!-- Modal Xác nhận xóa tài khoản -->
+<div id="modal-delete-user" data-modal
+     onclick="if (event.target === this) closeModal('modal-delete-user')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-xl max-w-sm w-full border border-[var(--border-color)] p-6">
+        <div class="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4">
+            <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-base font-semibold text-slate-900 dark:text-zinc-100">Xác nhận xóa tài khoản?</h3>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
+            Bạn có chắc muốn xóa tài khoản <strong id="delete-user-name" class="text-slate-900 dark:text-zinc-100"></strong>? Hành động này không thể hoàn tác.
+        </p>
+        <form id="form-delete-user" method="post" class="flex justify-end gap-2 mt-6">
+            <button type="button" onclick="closeModal('modal-delete-user')" class="btn btn-secondary">Hủy</button>
+            <button type="submit" class="btn btn-danger">Xóa tài khoản</button>
+        </form>
+    </div>
+</div>
+
 <script>
     function openEditUser(btn) {
         document.getElementById('form-edit-user').action = `/admin/users/${btn.dataset.id}/update`;
         document.getElementById('edit-user-name').value = btn.dataset.name;
         document.getElementById('edit-user-role').value = btn.dataset.role;
         openModal('modal-edit-user');
+    }
+
+    function openDeleteUserModal(btn) {
+        document.getElementById('form-delete-user').action = `/admin/users/${btn.dataset.id}/delete`;
+        document.getElementById('delete-user-name').textContent = btn.dataset.name;
+        openModal('modal-delete-user');
     }
 </script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>

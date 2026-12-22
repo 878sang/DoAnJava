@@ -3,8 +3,8 @@
 <head th:fragment="head(pageTitle)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${pageTitle != null ? pageTitle + ' — DocuVault' : 'DocuVault — Hệ thống Quản lý Tài liệu'}">
-        DocuVault — Hệ thống Quản lý Tài liệu
+    <title th:text="${pageTitle != null ? pageTitle + ' — ' + (siteName != null ? siteName : 'LearnX') : (siteName != null ? siteName : 'LearnX') + ' — Nền tảng học tập trực tuyến'}">
+        LearnX — Nền tảng học tập trực tuyến
     </title>
 
     <!-- Chống nháy sáng khi tải trang ở Dark Mode -->
@@ -32,14 +32,6 @@
                 extend: {
                     fontFamily: {
                         sans: ['"Be Vietnam Pro"', 'Inter', 'sans-serif']
-                    },
-                    colors: {
-                        brand: {
-                            navy: '#0F294A',
-                            blue: '#1D4ED8',
-                            teal: '#0D9488',
-                            tealLight: '#CCFBF1'
-                        }
                     }
                 }
             }

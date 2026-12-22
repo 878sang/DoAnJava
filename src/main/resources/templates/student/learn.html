@@ -1,30 +1,30 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${course.title})}"></head>
-<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('courses')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header th:replace="~{fragments/topbar :: topbar(${course.title})}"></header>
 
-        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-5"
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6"
               th:attr="data-active-lesson-id=${activeLesson != null ? activeLesson.id : ''}">
             <div class="max-w-7xl mx-auto">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[var(--border-color)]">
                     <div>
-                        <a th:href="@{/student/courses}" class="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Quay lại danh sách khóa học</a>
-                        <h1 class="text-base font-semibold mt-0.5" th:text="${course.title}">Tên khóa học</h1>
+                        <a th:href="@{/student/courses}" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">← Quay lại danh sách khóa học</a>
+                        <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100 mt-0.5" th:text="${course.title}">Tên khóa học</h1>
                     </div>
-                    <div class="text-xs text-zinc-500 tabular-nums">
-                        Hoàn thành: <span class="font-semibold text-zinc-900 dark:text-zinc-100" th:text="${completedCount} + '/' + ${totalLessons}">0/0</span> bài học
+                    <div class="badge badge-blue text-xs py-1 px-3 tabular-nums">
+                        Hoàn thành: <span th:text="${completedCount} + '/' + ${totalLessons}">0/0</span> bài học
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- CỘT TRÁI: VIDEO PLAYER + TÀI LIỆU/ĐỀ ĐÍNH KÈM + HỎI ĐÁP -->
+                    <!-- CỘT TRÁI: VIDEO PLAYER + CÂU HỎI TƯƠNG TÁC + TAB NỘI DUNG -->
                     <div class="lg:col-span-8 space-y-5" th:if="${activeLesson != null}">
-                        <!-- Video Player (có overlay câu hỏi tương tác cho video MP4) -->
-                        <div class="relative aspect-video w-full bg-zinc-950 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-800">
+                        <!-- Video Player -->
+                        <div class="relative aspect-video w-full bg-zinc-950 rounded-xl overflow-hidden border border-[var(--border-color)] shadow-sm">
                             <iframe th:if="${activeLesson.videoType.name() == 'YOUTUBE'}"
                                     th:src="${activeLesson.youtubeEmbedUrl}"
                                     class="w-full h-full" allowfullscreen></iframe>
@@ -35,116 +35,146 @@
                                    th:data-saved-position="${activePosition}"
                                    controls class="w-full h-full"></video>
                             <div th:if="${activeLesson.videoType.name() == 'NONE'}"
-                                 class="w-full h-full flex flex-col items-center justify-center text-zinc-400 text-xs">
-                                <i data-lucide="file-text" class="w-8 h-8 mb-2"></i>
+                                 class="w-full h-full flex flex-col items-center justify-center text-zinc-400 text-sm">
+                                <i data-lucide="file-text" class="w-9 h-9 mb-2"></i>
                                 <span>Bài học lý thuyết (không có video)</span>
                             </div>
                         </div>
 
                         <!-- Tiêu đề bài học & Nút hoàn thành -->
-                        <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="surface-card p-5 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h2 class="text-base font-semibold" th:text="${activeLesson.title}">Tên bài giảng</h2>
-                                <p class="text-xs text-zinc-500 mt-0.5">
+                                <h2 class="text-lg font-semibold text-slate-900 dark:text-zinc-100" th:text="${activeLesson.title}">Tên bài giảng</h2>
+                                <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
                                     <span th:text="'Thời lượng: ' + ${activeLesson.formattedDuration}">00:00</span>
-                                    <span th:if="${activeLesson.preventSkip}" class="ml-2 text-amber-600">• Bật chống tua nhanh</span>
+                                    <span th:if="${activeLesson.preventSkip}" class="badge badge-amber">Chống tua nhanh</span>
                                 </p>
                             </div>
                             <button type="button"
                                     th:data-lesson-id="${activeLesson.id}"
                                     onclick="toggleLessonComplete(this)"
-                                    th:class="${completedLessonIds.contains(activeLesson.id)} ? 'btn btn-secondary text-emerald-600' : 'btn btn-primary'">
-                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    th:class="${completedLessonIds.contains(activeLesson.id)} ? 'btn btn-secondary text-emerald-600 dark:text-emerald-400' : 'btn btn-primary'">
+                                <i data-lucide="check" class="w-4 h-4"></i>
                                 <span th:text="${completedLessonIds.contains(activeLesson.id)} ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành'">Đánh dấu hoàn thành</span>
                             </button>
                         </div>
 
-                        <!-- Tóm tắt lý thuyết -->
-                        <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed"
-                             th:if="${activeLesson.content != null and !activeLesson.content.isBlank()}">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Nội dung bài học</p>
-                            <p class="whitespace-pre-line" th:text="${activeLesson.content}"></p>
-                        </div>
-
-                        <!-- Tài liệu & Đề ôn luyện đính kèm bài giảng -->
-                        <div th:if="${!#lists.isEmpty(lessonDocs) or !#lists.isEmpty(lessonExams)}"
-                             class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div th:if="${!#lists.isEmpty(lessonDocs)}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2 text-xs">
-                                <p class="font-semibold text-zinc-700 dark:text-zinc-200">Tài liệu đính kèm bài giảng</p>
-                                <div th:each="doc : ${lessonDocs}" class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800 last:border-0">
-                                    <span class="truncate pr-2" th:text="${doc.title}">Tài liệu</span>
-                                    <button type="button" th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}"
-                                            onclick="openFilePreview(this.dataset.title, this.dataset.url)"
-                                            class="text-blue-600 hover:underline shrink-0 cursor-pointer">Xem</button>
-                                </div>
-                            </div>
-                            <div th:if="${!#lists.isEmpty(lessonExams)}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2 text-xs">
-                                <p class="font-semibold text-zinc-700 dark:text-zinc-200">Đề luyện tập của bài</p>
-                                <div th:each="ex : ${lessonExams}" class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800 last:border-0">
-                                    <span class="truncate pr-2" th:text="${ex.title}">Đề</span>
-                                    <a th:href="@{/student/exams/{id}/identify(id=${ex.id})}" class="text-blue-600 hover:underline shrink-0">Làm bài →</a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Câu hỏi tương tác theo mốc thời gian Video -->
+                        <!-- Câu hỏi tương tác theo mốc thời gian Video (luôn nổi bật ngay dưới video nếu có) -->
                         <div th:if="${!#lists.isEmpty(interactions)}"
-                             class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-3 bg-zinc-50/70 dark:bg-zinc-900/40">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Câu hỏi tương tác trong bài giảng</p>
+                             class="surface-card p-5 space-y-4 border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="help-circle" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+                                <p class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Câu hỏi tương tác trong bài giảng</p>
+                            </div>
                             <div th:each="inter : ${interactions}"
                                  th:id="'checkpoint-box-' + ${inter.id}"
                                  th:data-ts="${inter.timestampSeconds}"
-                                 class="video-checkpoint space-y-2 border-t border-zinc-200/70 dark:border-zinc-800 pt-3 first:border-0 first:pt-0">
-                                <p class="text-sm font-medium">
-                                    <span class="font-mono text-xs text-blue-600 mr-1" th:text="'[' + ${inter.timestampSeconds} + 's]'"></span>
+                                 class="video-checkpoint space-y-2.5 border-t border-[var(--border-color)] pt-3.5 first:border-0 first:pt-0">
+                                <p class="text-sm font-medium text-slate-900 dark:text-zinc-100">
+                                    <span class="badge badge-blue font-mono mr-1.5" th:text="'[' + ${inter.timestampSeconds} + 's]'"></span>
                                     <span th:text="${inter.question}">Câu hỏi?</span>
                                 </p>
                                 <div class="flex flex-wrap gap-2">
                                     <button th:each="opt : ${inter.optionsArray}" type="button"
                                             th:data-id="${inter.id}" th:data-ans="${opt}"
                                             onclick="checkInteraction(this)"
-                                            class="btn btn-secondary text-xs" th:text="${opt}">Đáp án</button>
+                                            class="btn btn-secondary text-sm py-1.5 px-3.5" th:text="${opt}">Đáp án</button>
                                 </div>
-                                <p th:id="'inter-res-' + ${inter.id}" class="hidden text-xs mt-1"></p>
+                                <p th:id="'inter-res-' + ${inter.id}" class="hidden text-sm mt-1"></p>
                             </div>
                         </div>
 
-                        <!-- Hỏi đáp bài giảng (hỗ trợ trả lời theo chuỗi & gắn mốc thời gian) -->
-                        <div class="border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-4">
-                            <h3 class="text-sm font-semibold">Hỏi đáp &amp; Thảo luận bài giảng</h3>
-                            <div class="flex flex-col sm:flex-row gap-2">
-                                <input id="discussion-ts" type="number" min="0" placeholder="Mốc giây (VD: 120)" class="form-input sm:w-40 text-xs">
-                                <input id="discussion-input" type="text" placeholder="Đặt câu hỏi về bài giảng này..." class="form-input flex-1 text-xs">
-                                <button type="button" th:data-lesson-id="${activeLesson.id}" onclick="postDiscussion(this)" class="btn btn-primary text-xs">Gửi câu hỏi</button>
+                        <!-- Khối Tab chuyển đổi: Nội dung bài học | Tài liệu & Đề luyện tập | Hỏi đáp & Thảo luận -->
+                        <div class="surface-card overflow-hidden">
+                            <div class="px-4 pt-3 border-b border-[var(--border-color)] flex items-center gap-1 overflow-x-auto" role="tablist">
+                                <button type="button" data-tab-btn="content" onclick="switchLessonTab('content')"
+                                        class="lesson-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 dark:text-blue-400 whitespace-nowrap cursor-pointer transition">
+                                    Nội dung bài học
+                                </button>
+                                <button type="button" data-tab-btn="resources" onclick="switchLessonTab('resources')"
+                                        class="lesson-tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer transition">
+                                    Tài liệu &amp; Đề luyện tập
+                                    <span class="ml-1 text-xs opacity-75" th:text="'(' + ${lessonDocs.size() + lessonExams.size()} + ')'"></span>
+                                </button>
+                                <button type="button" data-tab-btn="discussions" onclick="switchLessonTab('discussions')"
+                                        class="lesson-tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer transition">
+                                    Hỏi đáp &amp; Thảo luận
+                                    <span class="ml-1 text-xs opacity-75" th:text="'(' + ${discussions.size()} + ')'"></span>
+                                </button>
                             </div>
 
-                            <div id="discussion-list" class="space-y-3 pt-2">
-                                <div th:if="${#lists.isEmpty(discussions)}" class="text-xs text-zinc-400">Chưa có thảo luận nào.</div>
-                                <div th:each="d : ${discussions}" class="p-3.5 rounded-md bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 text-xs space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="flex items-center gap-2">
-                                            <span class="font-semibold text-zinc-800 dark:text-zinc-200" th:text="${d.user.fullName}">Tên</span>
-                                            <span th:if="${d.videoTimestampSeconds != null}" class="font-mono text-[11px] text-blue-600" th:text="'@' + ${d.videoTimestampSeconds} + 's'"></span>
-                                            <span th:if="${d.pinned}" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">Đã ghim</span>
-                                            <span th:if="${d.resolved}" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">Đã giải đáp</span>
-                                        </div>
-                                        <span class="text-[11px] text-zinc-400" th:text="${d.user.role.name() == 'TEACHER' ? 'Giáo viên' : 'Học sinh'}">Học sinh</span>
-                                    </div>
-                                    <p class="text-zinc-700 dark:text-zinc-300" th:text="${d.content}">Nội dung</p>
+                            <!-- Tab 1: Nội dung bài học -->
+                            <div id="tab-panel-content" class="lesson-tab-panel p-5 text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">
+                                <p th:if="${activeLesson.content != null and !activeLesson.content.isBlank()}"
+                                   class="whitespace-pre-line" th:text="${activeLesson.content}"></p>
+                                <p th:unless="${activeLesson.content != null and !activeLesson.content.isBlank()}"
+                                   class="text-zinc-500 dark:text-zinc-400">Bài học này chưa có ghi chú lý thuyết bổ sung.</p>
+                            </div>
 
-                                    <!-- Các phản hồi con -->
-                                    <div th:if="${!#lists.isEmpty(d.replies)}" class="pl-4 border-l-2 border-zinc-200 dark:border-zinc-700 space-y-2 mt-2">
-                                        <div th:each="rep : ${d.replies}" class="text-xs">
-                                            <span class="font-semibold" th:text="${rep.user.fullName}">GV</span>:
-                                            <span class="text-zinc-600 dark:text-zinc-300" th:text="${rep.content}"></span>
+                            <!-- Tab 2: Tài liệu & Đề luyện tập -->
+                            <div id="tab-panel-resources" class="lesson-tab-panel hidden p-5 space-y-5">
+                                <div th:if="${#lists.isEmpty(lessonDocs) and #lists.isEmpty(lessonExams)}"
+                                     class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                                    Bài giảng này chưa đính kèm tài liệu hoặc đề luyện tập.
+                                </div>
+
+                                <div th:if="${!#lists.isEmpty(lessonDocs)}" class="space-y-2.5">
+                                    <h3 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Tài liệu đính kèm</h3>
+                                    <div class="divide-y divide-[var(--border-subtle)] border border-[var(--border-color)] rounded-lg">
+                                        <div th:each="doc : ${lessonDocs}" class="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                                            <span class="font-medium truncate" th:text="${doc.title}">Tài liệu</span>
+                                            <button type="button" th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}"
+                                                    onclick="openFilePreview(this.dataset.title, this.dataset.url)"
+                                                    class="btn btn-secondary text-xs py-1.5 px-3 shrink-0">Xem trước</button>
                                         </div>
                                     </div>
+                                </div>
 
-                                    <!-- Ô trả lời nhanh -->
-                                    <div class="flex gap-1.5 pt-1">
-                                        <input th:id="'reply-input-' + ${d.id}" type="text" placeholder="Viết phản hồi..." class="form-input text-xs py-1 flex-1">
-                                        <button type="button" th:data-lesson-id="${activeLesson.id}" th:data-parent-id="${d.id}"
-                                                onclick="postReply(this)" class="btn btn-secondary text-xs py-1 px-2.5">Trả lời</button>
+                                <div th:if="${!#lists.isEmpty(lessonExams)}" class="space-y-2.5">
+                                    <h3 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Đề luyện tập của bài</h3>
+                                    <div class="divide-y divide-[var(--border-subtle)] border border-[var(--border-color)] rounded-lg">
+                                        <div th:each="ex : ${lessonExams}" class="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+                                            <span class="font-medium truncate" th:text="${ex.title}">Đề</span>
+                                            <a th:href="@{/student/exams/{id}/identify(id=${ex.id})}" class="btn btn-primary text-xs py-1.5 px-3 shrink-0">Làm bài →</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 3: Hỏi đáp & Thảo luận -->
+                            <div id="tab-panel-discussions" class="lesson-tab-panel hidden p-5 space-y-4">
+                                <div class="flex flex-col sm:flex-row gap-2.5">
+                                    <input id="discussion-ts" type="number" min="0" placeholder="Mốc giây (VD: 120)" class="form-input sm:w-44">
+                                    <input id="discussion-input" type="text" placeholder="Đặt câu hỏi về bài giảng này..." class="form-input flex-1">
+                                    <button type="button" th:data-lesson-id="${activeLesson.id}" onclick="postDiscussion(this)" class="btn btn-primary shrink-0">Gửi câu hỏi</button>
+                                </div>
+
+                                <div id="discussion-list" class="space-y-3 pt-2">
+                                    <div th:if="${#lists.isEmpty(discussions)}" class="py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">Chưa có thảo luận nào.</div>
+                                    <div th:each="d : ${discussions}" class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] text-sm space-y-2.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-semibold text-slate-900 dark:text-zinc-100" th:text="${d.user.fullName}">Tên</span>
+                                                <span th:if="${d.videoTimestampSeconds != null}" class="badge badge-blue font-mono" th:text="'@' + ${d.videoTimestampSeconds} + 's'"></span>
+                                                <span th:if="${d.pinned}" class="badge badge-amber">Đã ghim</span>
+                                                <span th:if="${d.resolved}" class="badge badge-emerald">Đã giải đáp</span>
+                                            </div>
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400" th:text="${d.user.role.name() == 'TEACHER' ? 'Giáo viên' : 'Học sinh'}">Học sinh</span>
+                                        </div>
+                                        <p class="text-slate-700 dark:text-zinc-300" th:text="${d.content}">Nội dung</p>
+
+                                        <div th:if="${!#lists.isEmpty(d.replies)}" class="pl-4 border-l-2 border-blue-200 dark:border-blue-800 space-y-2 mt-2">
+                                            <div th:each="rep : ${d.replies}" class="text-sm">
+                                                <span class="font-semibold text-slate-900 dark:text-zinc-100" th:text="${rep.user.fullName}">GV</span>:
+                                                <span class="text-slate-600 dark:text-zinc-300" th:text="${rep.content}"></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex gap-2 pt-1">
+                                            <input th:id="'reply-input-' + ${d.id}" type="text" placeholder="Viết phản hồi..." class="form-input text-sm py-1.5 flex-1">
+                                            <button type="button" th:data-lesson-id="${activeLesson.id}" th:data-parent-id="${d.id}"
+                                                    onclick="postReply(this)" class="btn btn-secondary text-xs py-1.5 px-3">Trả lời</button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -152,24 +182,25 @@
                     </div>
 
                     <!-- CỘT PHẢI: DANH SÁCH CHƯƠNG & BÀI HỌC -->
-                    <aside class="lg:col-span-4 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
-                        <div class="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Nội dung khóa học</h3>
+                    <aside class="lg:col-span-4 surface-card overflow-hidden lg:sticky lg:top-6">
+                        <div class="px-5 py-3.5 border-b border-[var(--border-color)] bg-[var(--bg-subtle)]">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">Nội dung khóa học</h3>
                         </div>
-                        <div class="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                            <div th:each="ch : ${course.chapters}" class="p-3">
-                                <p class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-2" th:text="${ch.title}">Chương</p>
+                        <div class="divide-y divide-[var(--border-subtle)] max-h-[72vh] overflow-y-auto custom-scrollbar">
+                            <div th:each="ch : ${course.chapters}" class="p-4">
+                                <p class="text-sm font-semibold text-slate-900 dark:text-zinc-100 mb-2.5" th:text="${ch.title}">Chương</p>
                                 <div class="space-y-1">
                                     <a th:each="ls : ${ch.lessons}"
                                        th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${ls.id})}"
-                                       class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs transition"
-                                       th:classappend="${activeLesson != null and activeLesson.id == ls.id} ? ' bg-zinc-100 dark:bg-zinc-800 font-semibold text-zinc-900 dark:text-zinc-100' : ' text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900'">
-                                        <span class="flex items-center gap-2 min-w-0">
-                                            <i th:if="${completedLessonIds.contains(ls.id)}" data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
-                                            <i th:unless="${completedLessonIds.contains(ls.id)}" data-lucide="play-circle" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+                                       class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm transition"
+                                       th:classappend="${activeLesson != null and activeLesson.id == ls.id} ? ' bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-l-2 border-blue-600 font-semibold' : ' text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'">
+                                        <span class="flex items-center gap-2.5 min-w-0">
+                                            <i th:if="${completedLessonIds.contains(ls.id)}" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+                                            <i th:unless="${completedLessonIds.contains(ls.id)}" data-lucide="play-circle" class="w-4 h-4 shrink-0"
+                                               th:classappend="${activeLesson != null and activeLesson.id == ls.id} ? ' text-blue-600 dark:text-blue-400' : ' text-zinc-400'"></i>
                                             <span class="truncate" th:text="${ls.title}">Bài học</span>
                                         </span>
-                                        <span class="text-[11px] text-zinc-400 tabular-nums shrink-0" th:text="${ls.formattedDuration}">00:00</span>
+                                        <span class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0" th:text="${ls.formattedDuration}">00:00</span>
                                     </a>
                                 </div>
                             </div>
@@ -182,6 +213,19 @@
 </div>
 
 <script>
+    function switchLessonTab(tabKey) {
+        document.querySelectorAll('.lesson-tab-panel').forEach(p => p.classList.add('hidden'));
+        const activePanel = document.getElementById('tab-panel-' + tabKey);
+        if (activePanel) activePanel.classList.remove('hidden');
+
+        document.querySelectorAll('.lesson-tab-btn').forEach(btn => {
+            const isActive = btn.dataset.tabBtn === tabKey;
+            btn.className = isActive
+                ? 'lesson-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 dark:text-blue-400 whitespace-nowrap cursor-pointer transition'
+                : 'lesson-tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer transition';
+        });
+    }
+
     // Chặn tua nhanh & dừng tại mốc câu hỏi tương tác cho video HTML5
     document.addEventListener('DOMContentLoaded', () => {
         const video = document.getElementById('lesson-html5-video');
@@ -276,12 +320,12 @@
             const res = document.getElementById('inter-res-' + id);
             res.classList.remove('hidden');
             if (data.correct) {
-                res.className = 'text-xs mt-1 text-emerald-600 font-medium';
+                res.className = 'text-sm mt-1 text-emerald-600 dark:text-emerald-400 font-medium';
                 res.textContent = 'Chính xác! ' + (data.explanation || '');
                 const video = document.getElementById('lesson-html5-video');
                 if (video && video.paused) video.play();
             } else {
-                res.className = 'text-xs mt-1 text-rose-600 font-medium';
+                res.className = 'text-sm mt-1 text-rose-600 dark:text-rose-400 font-medium';
                 res.textContent = `Chưa đúng. Đáp án đúng là: ${data.correctAnswer}. ${data.explanation || ''}`;
             }
         });

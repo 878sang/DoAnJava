@@ -66,6 +66,8 @@ public class TeacherController {
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Bài học không thuộc khóa học này.");
         }
         return lesson;
+    }
+
     private boolean canManageClass(User user, SchoolClass cls) {
         return user.getRole() == User.Role.ADMIN
                 || (cls.getTeacher() != null && cls.getTeacher().getId().equals(user.getId()));
@@ -96,6 +98,23 @@ public class TeacherController {
             return "Niên khóa không được vượt quá 30 ký tự.";
         }
         return null;
+    }
+
+    // ==================== 0. ALIAS REDIRECTS (TƯƠNG THÍCH MENU DB CŨ) ====================
+
+    @GetMapping("/homework")
+    public String legacyHomework() {
+        return "redirect:/teacher/homeworks";
+    }
+
+    @GetMapping("/students")
+    public String legacyStudents() {
+        return "redirect:/teacher/classes";
+    }
+
+    @GetMapping("/contact")
+    public String legacyContact() {
+        return "redirect:/contact";
     }
 
     // ==================== 1. TỔNG QUAN GIÁO VIÊN ====================
