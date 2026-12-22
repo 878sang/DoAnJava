@@ -364,3 +364,29 @@ html.dark .file-card:hover {
     opacity: 0.35;
     cursor: not-allowed;
 }
+
+/* ===== Badge trạng thái / loại thông báo / định dạng tài liệu ===== */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    background: #f4f4f5;
+    color: #52525b;
+}
+.badge-pending  { background: #fffbeb; color: #b45309; }
+.badge-resolved { background: #ecfdf5; color: #047857; }
+.badge-system   { background: #f4f4f5; color: #52525b; }
+.badge-course   { background: #eff6ff; color: #1d4ed8; }
+.badge-exam     { background: #fef2f2; color: #b91c1c; }
+.badge-homework { background: #faf5ff; color: #7e22ce; }
+
+.dark .badge          { background: #27272a; color: #a1a1aa; }
+.dark .badge-pending  { background: rgba(245, 158, 11, .15); color: #fbbf24; }
+.dark .badge-resolved { background: rgba(16, 185, 129, .15); color: #34d399; }
+.dark .badge-course   { background: rgba(59, 130, 246, .15); color: #60a5fa; }
+.dark .badge-exam     { background: rgba(239, 68, 68, .15);  color: #f87171; }
+.dark .badge-homework { background: rgba(168, 85, 247, .15); color: #c084fc; }

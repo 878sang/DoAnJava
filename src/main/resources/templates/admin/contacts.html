@@ -11,8 +11,16 @@
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
                 <h1 class="text-lg font-semibold pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">Phản hồi từ người dùng</h1>
 
+                <!-- Lọc theo trạng thái -->
+                <div class="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200/60 dark:border-zinc-800 w-fit mb-4">
+                    <a th:href="@{/admin/contacts(status='all')}" class="filter-tab" th:classappend="${status == 'all'} ? ' is-active'">Tất cả</a>
+                    <a th:href="@{/admin/contacts(status='pending')}" class="filter-tab" th:classappend="${status == 'pending'} ? ' is-active'"
+                       th:text="'Chờ xử lý (' + ${pendingCount} + ')'">Chờ xử lý</a>
+                    <a th:href="@{/admin/contacts(status='resolved')}" class="filter-tab" th:classappend="${status == 'resolved'} ? ' is-active'">Đã xử lý</a>
+                </div>
+
                 <div th:if="${#lists.isEmpty(contacts)}" class="py-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-400">
-                    Chưa có phản hồi nào.
+                    Không có phản hồi nào trong mục này.
                 </div>
 
                 <div class="space-y-4" th:if="${!#lists.isEmpty(contacts)}">
@@ -22,15 +30,14 @@
                                 <p class="font-semibold text-sm" th:text="${c.subject}">Tiêu đề</p>
                                 <p class="text-zinc-400" th:text="${c.name} + ' (' + ${c.email} + ')'"></p>
                             </div>
-                            <span class="px-2 py-0.5 rounded font-medium"
-                                  th:classappend="${c.status == 'resolved'} ? ' bg-emerald-50 text-emerald-700' : ' bg-amber-50 text-amber-700'"
+                            <span class="badge" th:classappend="'badge-' + ${c.status}"
                                   th:text="${c.status == 'resolved' ? 'Đã xử lý' : 'Chờ xử lý'}">pending</span>
                         </div>
                         <p class="text-zinc-700 dark:text-zinc-300" th:text="${c.message}"></p>
 
                         <div class="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                             <form th:if="${c.status != 'resolved'}" th:action="@{/admin/contacts/{id}/resolve(id=${c.id})}" method="post" class="flex gap-2 flex-1">
-                                <input name="adminNotes" type="text" placeholder="Ghi chú xử lý..." class="form-input flex-1">
+                                <input name="adminNotes" type="text" placeholder="Ghi chú xử lý (người gửi sẽ nhận được)..." class="form-input flex-1">
                                 <button type="submit" class="btn btn-primary">Đánh dấu đã xử lý</button>
                             </form>
                             <span th:if="${c.status == 'resolved'}" class="text-zinc-400" th:text="${c.adminNotes != null ? 'Ghi chú: ' + c.adminNotes : 'Đã hoàn tất'}"></span>

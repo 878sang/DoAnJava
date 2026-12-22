@@ -58,4 +58,14 @@ public class FileStorageService {
         if (lower.endsWith(".mp4") || lower.endsWith(".webm")) return "VIDEO";
         return "FILE";
     }
+
+    public void delete(String fileUrl) {
+        if (fileUrl == null || !fileUrl.startsWith("/uploads/")) return;
+        try {
+            Path target = uploadRoot.resolve(fileUrl.substring("/uploads/".length())).normalize();
+            if (target.startsWith(uploadRoot)) Files.deleteIfExists(target);
+        } catch (IOException ignored) {
+            // không xóa được file thì bỏ qua, bản ghi trong DB vẫn được xóa
+        }
+    }
 }

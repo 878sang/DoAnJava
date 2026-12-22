@@ -540,9 +540,22 @@ public class StudentController {
     @Transactional(readOnly = true)
     public String documents(@RequestParam(required = false) String q,
                             @RequestParam(required = false, defaultValue = "ALL") String type,
+                            @RequestParam(required = false) Long folderId,
                             HttpSession session, Model model) {
         User student = currentUser(session);
-        List<Document> docs = docRepo.findVisibleToStudent(student);
+
+        // distinct(): câu query JOIN theo học sinh của lớp nên một tài liệu có thể bị lặp nhiều dòng
+        List<Document> docs = docRepo.findVisibleToStudent(student).stream().distinct().toList();
+
+        // Danh sách thư mục lấy trước khi lọc để dropdown luôn đầy đủ
+        List<Folder> folders = docs.stream()
+                .map(Document::getFolder)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Folder::getId, f -> f, (a, b) -> a))
+                .values().stream()
+                .sorted(Comparator.comparing(Folder::getName))
+                .toList();
+
         if (q != null && !q.isBlank()) {
             String kw = q.trim().toLowerCase();
             docs = docs.stream().filter(d -> d.getTitle().toLowerCase().contains(kw)).toList();
@@ -550,10 +563,17 @@ public class StudentController {
         if (!"ALL".equalsIgnoreCase(type)) {
             docs = docs.stream().filter(d -> type.equalsIgnoreCase(d.getFileType())).toList();
         }
+        if (folderId != null) {
+            docs = docs.stream()
+                    .filter(d -> d.getFolder() != null && d.getFolder().getId().equals(folderId))
+                    .toList();
+        }
 
         model.addAttribute("documents", docs);
+        model.addAttribute("folders", folders);
         model.addAttribute("q", q);
         model.addAttribute("selectedType", type);
+        model.addAttribute("selectedFolderId", folderId);
         return "student/documents";
     }
 }

@@ -1000,12 +1000,32 @@ public class TeacherController {
 
     @GetMapping("/documents")
     @Transactional(readOnly = true)
-    public String documents(HttpSession session, Model model) {
+    public String documents(@RequestParam(required = false) String q,
+                            @RequestParam(required = false) Long folderId,
+                            HttpSession session, Model model) {
         User teacher = currentUser(session);
-        model.addAttribute("documents", docRepo.findByTeacherOrderByCreatedAtDesc(teacher));
+        List<Document> docs = docRepo.findByTeacherOrderByCreatedAtDesc(teacher);
+
+        if (q != null && !q.isBlank()) {
+            String kw = q.trim().toLowerCase();
+            docs = docs.stream().filter(d -> d.getTitle().toLowerCase().contains(kw)).toList();
+        }
+        if (folderId != null) {
+            docs = docs.stream()
+                    .filter(d -> d.getFolder() != null && d.getFolder().getId().equals(folderId))
+                    .toList();
+        }
+
+        model.addAttribute("documents", docs);
         model.addAttribute("folders", folderRepo.findByTeacherOrderByNameAsc(teacher));
         model.addAttribute("classes", classRepo.findByTeacherOrderByCreatedAtDesc(teacher));
+        model.addAttribute("q", q);
+        model.addAttribute("selectedFolderId", folderId);
         return "teacher/documents";
+    }
+
+    private boolean canManage(Document doc, User user) {
+        return user.getRole() == User.Role.ADMIN || doc.getTeacher().getId().equals(user.getId());
     }
 
     @PostMapping("/folders")
@@ -1016,13 +1036,45 @@ public class TeacherController {
         return "redirect:/teacher/documents";
     }
 
+    @PostMapping("/folders/{id}/rename")
+    public String renameFolder(@PathVariable Long id, @RequestParam String name,
+                               HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Folder folder = folderRepo.findById(id).orElse(null);
+        if (folder == null || !folder.getTeacher().getId().equals(teacher.getId()) || name.isBlank()) {
+            ra.addFlashAttribute("errorMessage", "Không thể đổi tên thư mục.");
+            return "redirect:/teacher/documents";
+        }
+        folder.setName(name.trim());
+        folderRepo.save(folder);
+        ra.addFlashAttribute("successMessage", "Đã đổi tên thư mục.");
+        return "redirect:/teacher/documents?folderId=" + id;
+    }
+
+    @PostMapping("/folders/{id}/delete")
+    @Transactional
+    public String deleteFolder(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Folder folder = folderRepo.findById(id).orElse(null);
+        if (folder == null || !folder.getTeacher().getId().equals(teacher.getId())) {
+            ra.addFlashAttribute("errorMessage", "Không thể xóa thư mục này.");
+            return "redirect:/teacher/documents";
+        }
+        List<Document> inside = docRepo.findByFolder(folder);
+        inside.forEach(d -> d.setFolder(null));   // giữ lại tài liệu, chỉ bỏ khỏi thư mục
+        docRepo.saveAll(inside);
+        folderRepo.delete(folder);
+        ra.addFlashAttribute("warningMessage", "Đã xóa thư mục (tài liệu bên trong được giữ lại).");
+        return "redirect:/teacher/documents";
+    }
+
     @PostMapping("/documents")
     public String uploadDocument(@RequestParam String title,
                                  @RequestParam(required = false) MultipartFile file,
                                  @RequestParam(required = false) String externalUrl,
                                  @RequestParam(required = false) Long folderId,
                                  @RequestParam(required = false) Long classId,
-                                 @RequestParam(defaultValue = "true") boolean isPublic,
+                                 @RequestParam(defaultValue = "false") boolean isPublic,
                                  HttpSession session, RedirectAttributes ra) {
         User teacher = currentUser(session);
         String url = fileStorageService.store(file, "documents");
@@ -1057,9 +1109,38 @@ public class TeacherController {
         return "redirect:/teacher/documents";
     }
 
+    @PostMapping("/documents/{id}/update")
+    public String updateDocument(@PathVariable Long id,
+                                 @RequestParam String title,
+                                 @RequestParam(required = false) Long folderId,
+                                 @RequestParam(required = false) Long classId,
+                                 @RequestParam(defaultValue = "false") boolean isPublic,
+                                 HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Document doc = docRepo.findById(id).orElse(null);
+        if (doc == null || !canManage(doc, teacher)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền sửa tài liệu này.");
+            return "redirect:/teacher/documents";
+        }
+        doc.setTitle(title.trim());
+        doc.setFolder(folderId != null ? folderRepo.findById(folderId).orElse(null) : null);
+        doc.setSchoolClass(classId != null ? classRepo.findById(classId).orElse(null) : null);
+        doc.setPublic(isPublic);
+        docRepo.save(doc);
+        ra.addFlashAttribute("successMessage", "Đã cập nhật tài liệu \"" + doc.getTitle() + "\".");
+        return "redirect:/teacher/documents";
+    }
+
     @PostMapping("/documents/{id}/delete")
-    public String deleteDocument(@PathVariable Long id, RedirectAttributes ra) {
-        docRepo.deleteById(id);
+    public String deleteDocument(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Document doc = docRepo.findById(id).orElse(null);
+        if (doc == null || !canManage(doc, teacher)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền xóa tài liệu này.");
+            return "redirect:/teacher/documents";
+        }
+        fileStorageService.delete(doc.getFileUrl());
+        docRepo.delete(doc);
         ra.addFlashAttribute("warningMessage", "Đã xóa tài liệu.");
         return "redirect:/teacher/documents";
     }
