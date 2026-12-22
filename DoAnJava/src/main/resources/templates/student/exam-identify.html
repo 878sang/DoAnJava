@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Báo danh — ' + ${exam.title})}"></head>
+<body class="min-h-screen bg-zinc-50 dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased flex flex-col items-center justify-center p-4 gap-4">
+<div class="w-full max-w-3xl" th:insert="~{fragments/alerts :: alerts}"></div>
+
+<div class="w-full max-w-3xl grid grid-cols-1 md:grid-cols-12 bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm overflow-hidden">
+
+    <!-- Cột trái: Thông tin đề thi -->
+    <div class="md:col-span-5 bg-zinc-50 dark:bg-zinc-900/60 p-7 flex flex-col justify-between border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800">
+        <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                Kỳ thi đang mở
+            </span>
+            <h1 class="text-lg font-semibold mt-3 leading-snug" th:text="${exam.title}">Tên đề thi</h1>
+            <p class="text-xs text-zinc-500 mt-1.5" th:text="'Giáo viên: ' + ${exam.teacher.fullName}">GV</p>
+            <p class="text-xs text-zinc-500 mt-0.5" th:text="'Lớp: ' + (${exam.schoolClass != null ? exam.schoolClass.className : 'Tất cả'})">Lớp</p>
+
+            <div class="mt-6 space-y-2.5 text-xs">
+                <div class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex justify-between">
+                    <span class="text-zinc-500">Thời gian làm bài</span>
+                    <strong th:text="${exam.duration} + ' phút'">30 phút</strong>
+                </div>
+                <div class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex justify-between">
+                    <span class="text-zinc-500">Tổng số câu hỏi</span>
+                    <strong th:text="${exam.questions.size()} + ' câu'">10 câu</strong>
+                </div>
+                <div th:if="${exam.endAt != null}" class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex justify-between">
+                    <span class="text-zinc-500">Đóng đề lúc</span>
+                    <strong th:text="${#temporals.format(exam.endAt, 'HH:mm dd/MM')}"></strong>
+                </div>
+                <div class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex justify-between">
+                    <span class="text-zinc-500">Số lượt đã dùng</span>
+                    <strong th:text="${usedAttempts} + ' / ' + ${exam.maxAttempts}">0/1</strong>
+                </div>
+            </div>
+        </div>
+
+        <p class="text-[11px] text-zinc-400 mt-6">
+            Hệ thống tự động ghi nhận bài làm khi hết giờ.
+            <span th:if="${exam.strict}" class="text-amber-600 font-medium">Đề thi bật giám sát chống chuyển tab.</span>
+        </p>
+    </div>
+
+    <!-- Cột phải: Xác nhận báo danh thí sinh -->
+    <div class="md:col-span-7 p-7 sm:p-9 flex flex-col justify-center">
+        <a th:href="@{/student/exams}" class="text-xs text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 mb-4 inline-block">← Quay lại danh sách đề</a>
+        <h2 class="text-base font-semibold">Xác nhận thông tin báo danh</h2>
+        <p class="text-xs text-zinc-500 mt-1 mb-6">Kiểm tra thông tin thí sinh trước khi đồng hồ bắt đầu đếm ngược.</p>
+
+        <div class="space-y-4">
+            <div>
+                <label class="form-label">Họ và tên thí sinh</label>
+                <input type="text" readonly th:value="${student.fullName}" class="form-input opacity-75 cursor-not-allowed">
+            </div>
+            <div>
+                <label class="form-label">Mã định danh học viên</label>
+                <input type="text" readonly th:value="'HS-' + ${student.id}" class="form-input font-mono opacity-75 cursor-not-allowed">
+            </div>
+
+            <div th:if="${resumeAttempt != null}" class="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-blue-800 dark:text-blue-200 text-xs leading-relaxed">
+                Bạn đang có một lượt làm bài chưa nộp. Đồng hồ vẫn tiếp tục chạy, bài làm đã được tự động lưu.
+            </div>
+            <a th:if="${resumeAttempt != null}" th:href="@{/student/attempts/{id}/take(id=${resumeAttempt.id})}" class="btn btn-primary w-full py-2.5 mt-2">
+                Tiếp tục làm bài
+            </a>
+
+            <form th:if="${resumeAttempt == null}" th:action="@{/student/exams/{id}/start(id=${exam.id})}" method="post" class="space-y-4">
+                <div th:if="${needCode}">
+                    <label class="form-label">Mã vào thi <span class="text-rose-500">*</span></label>
+                    <input type="text" name="accessCode" required autocomplete="off" placeholder="Nhập mã do giáo viên cung cấp" class="form-input font-mono">
+                </div>
+
+                <div th:if="${exam.strict or exam.fullscreenRequired}" class="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200 text-xs leading-relaxed space-y-1.5">
+                    <p class="font-semibold">Quy chế phòng thi trực tuyến</p>
+                    <ul class="list-disc pl-4 space-y-0.5">
+                        <li th:if="${exam.fullscreenRequired}">Bài thi được làm ở chế độ toàn màn hình; thoát toàn màn hình sẽ bị ghi nhận vi phạm.</li>
+                        <li>Không chuyển tab, thu nhỏ hoặc rời khỏi cửa sổ bài thi.</li>
+                        <li>Không sao chép, dán, nhấn chuột phải hoặc mở công cụ nhà phát triển.</li>
+                        <li>Chỉ mở bài thi trên một tab / một thiết bị; mở nơi khác sẽ khóa cửa sổ cũ.</li>
+                        <li th:if="${exam.cheatLimit > 0}">Vi phạm <strong th:text="${exam.cheatLimit}">3</strong> lần, hệ thống sẽ <strong>tự động thu bài</strong>.</li>
+                        <li>Mọi hành vi đều được ghi lại kèm thời gian để giáo viên xem xét.</li>
+                    </ul>
+                    <label class="flex items-center gap-2 pt-1 cursor-pointer font-medium">
+                        <input type="checkbox" name="agree" value="true" required> Tôi đã đọc và cam kết tuân thủ quy chế thi
+                    </label>
+                </div>
+
+                <div class="p-3.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs leading-relaxed">
+                    <strong>Lưu ý:</strong> Thời gian đếm ngược ngay khi bạn nhấn nút bên dưới và tính theo đồng hồ máy chủ.
+                    Bài làm được tự động lưu; nếu mất mạng bạn có thể mở lại để làm tiếp. Hết giờ hệ thống tự thu bài.
+                </div>
+
+                <button type="submit" class="btn btn-primary w-full py-2.5">Xác nhận &amp; Bắt đầu làm bài</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

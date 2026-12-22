@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Bài tập về nhà')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('homeworks')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Bài tập về nhà')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-5xl mx-auto">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div class="pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <h1 class="text-lg font-semibold">Bài tập về nhà</h1>
+                    <p class="text-xs text-zinc-500 mt-0.5">Hỗ trợ nộp bài tự luận/tệp đính kèm và điền phiếu trả lời trắc nghiệm chấm điểm tự động.</p>
+                </div>
+
+                <div class="space-y-4">
+                    <div th:each="hw : ${homeworks}"
+                         class="border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 bg-white dark:bg-[#111114] space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[11px] font-medium"
+                                          th:text="${hw.submissionMode == 'answers' ? 'Phiếu trắc nghiệm tự chấm' : 'Nộp tệp / Tự luận'}">File</span>
+                                    <span th:if="${hw.schoolClass != null}" class="text-xs text-zinc-400" th:text="${hw.schoolClass.className}"></span>
+                                </div>
+                                <h2 class="font-semibold text-sm text-zinc-900 dark:text-zinc-100" th:text="${hw.title}">Tên bài tập</h2>
+                                <p class="text-xs text-zinc-500 mt-1" th:text="${hw.description}">Mô tả bài tập</p>
+                                <button th:if="${hw.attachmentUrl != null}" type="button"
+                                        th:data-title="${hw.title}" th:data-url="@{${hw.attachmentUrl}}"
+                                        onclick="openFilePreview(this.dataset.title, this.dataset.url)"
+                                        class="mt-2 text-xs text-blue-600 hover:underline cursor-pointer">
+                                    Xem tệp đề bài đính kèm →
+                                </button>
+                            </div>
+                            <div class="text-xs shrink-0 text-left sm:text-right">
+                                <span th:if="${submissionMap.containsKey(hw.id)}"
+                                      class="inline-flex items-center gap-1.5 text-emerald-600 font-medium">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Đã nộp bài
+                                </span>
+                                <span th:unless="${submissionMap.containsKey(hw.id)}"
+                                      class="inline-flex items-center gap-1.5 text-amber-600 font-medium">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Chưa nộp
+                                </span>
+                                <p class="text-[11px] text-zinc-400 mt-1 tabular-nums"
+                                   th:if="${hw.deadline != null}"
+                                   th:text="'Hạn nộp: ' + ${#temporals.format(hw.deadline, 'dd/MM/yyyy HH:mm')}">Hạn nộp</p>
+                            </div>
+                        </div>
+
+                        <!-- Kết quả chấm điểm nếu đã nộp -->
+                        <div th:if="${submissionMap.containsKey(hw.id)}"
+                             th:with="sub=${submissionMap[hw.id]}"
+                             class="p-3 rounded-md bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 text-xs space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="font-medium text-zinc-700 dark:text-zinc-300" th:text="${sub.content != null ? sub.content : 'Đã nộp tệp đính kèm'}"></span>
+                                <span th:if="${sub.score != null}" class="font-semibold text-emerald-600 text-sm" th:text="'Điểm: ' + ${sub.score} + '/10'">Điểm</span>
+                            </div>
+                            <p th:if="${hw.submissionMode == 'answers' and hw.showAnswerToStudents and hw.answerKey != null}"
+                               class="text-zinc-500 font-mono" th:text="'Đáp án chuẩn: ' + ${hw.answerKey}"></p>
+                            <p th:if="${sub.teacherFeedback != null}" class="text-zinc-500" th:text="'Nhận xét GV: ' + ${sub.teacherFeedback}"></p>
+                            <a th:if="${sub.fileUrl != null}" th:href="@{${sub.fileUrl}}" target="_blank" class="text-blue-600 underline inline-block">Xem tệp bài làm đã nộp</a>
+                        </div>
+
+                        <!-- A. Form Phiếu trả lời trắc nghiệm tự chấm -->
+                        <form th:if="${hw.submissionMode == 'answers' and hw.questionCount != null and hw.questionCount > 0}"
+                              th:action="@{/student/homeworks/{id}/submit(id=${hw.id})}" method="post"
+                              class="pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-3">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                                <div th:each="qIdx : ${#numbers.sequence(0, hw.questionCount - 1)}"
+                                     class="p-2.5 rounded border border-zinc-200 dark:border-zinc-800 text-xs">
+                                    <p class="font-semibold mb-1.5" th:text="'Câu ' + ${qIdx + 1}">Câu 1</p>
+                                    <div class="flex items-center gap-2">
+                                        <label th:each="letter : ${ {'A','B','C','D'} }" class="inline-flex items-center gap-0.5 cursor-pointer">
+                                            <input type="radio" th:name="'ans_' + ${qIdx}" th:value="${letter}" required>
+                                            <span th:text="${letter}">A</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="btn btn-primary"
+                                        th:text="${submissionMap.containsKey(hw.id) ? 'Làm lại phiếu' : 'Nộp phiếu & Chấm điểm'}">Nộp phiếu</button>
+                            </div>
+                        </form>
+
+                        <!-- B. Form Nộp tệp / Tự luận -->
+                        <form th:unless="${hw.submissionMode == 'answers' and hw.questionCount != null and hw.questionCount > 0}"
+                              th:action="@{/student/homeworks/{id}/submit(id=${hw.id})}" method="post" enctype="multipart/form-data"
+                              class="pt-3 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                            <input name="content" type="text" placeholder="Nhập ghi chú / link GitHub / câu trả lời..." class="form-input sm:col-span-6">
+                            <input name="file" type="file" class="text-xs text-zinc-500 sm:col-span-4 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border file:border-zinc-200 file:text-xs file:bg-zinc-50 hover:file:bg-zinc-100">
+                            <button type="submit" class="btn btn-primary sm:col-span-2"
+                                    th:text="${submissionMap.containsKey(hw.id) ? 'Nộp lại' : 'Nộp bài'}">Nộp bài</button>
+                        </form>
+                    </div>
+                </div>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

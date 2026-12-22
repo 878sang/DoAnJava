@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Đăng ký')}"></head>
+<body class="min-h-screen bg-zinc-50 dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased flex items-center justify-center p-4">
+
+<div class="w-full max-w-md bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm p-8">
+    <div class="flex items-center gap-2.5 mb-6">
+        <div class="w-7 h-7 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+        </div>
+        <span class="font-semibold text-sm tracking-tight" th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</span>
+    </div>
+
+    <h1 class="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Tạo tài khoản mới</h1>
+    <p class="text-xs text-zinc-500 mt-1 mb-5">Chọn vai trò phù hợp để bắt đầu học tập hoặc giảng dạy.</p>
+
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+    <form th:action="@{/register}" method="post" class="space-y-4">
+        <div>
+            <label for="fullName" class="form-label">Họ và tên</label>
+            <input id="fullName" name="fullName" type="text" required placeholder="Nguyễn Văn A" class="form-input">
+        </div>
+        <div>
+            <label for="email" class="form-label">Email</label>
+            <input id="email" name="email" type="email" required placeholder="name@learnx.edu.vn" class="form-input">
+        </div>
+        <div>
+            <label for="password" class="form-label">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <input id="password" name="password" type="password" minlength="6" required placeholder="••••••••" class="form-input">
+        </div>
+        <div>
+            <label for="role" class="form-label">Vai trò</label>
+            <select id="role" name="role" class="form-input">
+                <option value="STUDENT">Học sinh / Sinh viên</option>
+                <option value="TEACHER">Giáo viên / Giảng viên</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-full py-2.5">Đăng ký tài khoản</button>
+    </form>
+
+    <p class="text-xs text-zinc-500 mt-6 text-center">
+        Đã có tài khoản?
+        <a th:href="@{/login}" class="font-medium text-zinc-900 dark:text-zinc-100 underline">Đăng nhập</a>
+    </p>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

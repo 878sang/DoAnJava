@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Quản lý Khóa học')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('courses')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Quản lý Khóa học')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-6xl mx-auto">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+                <h1 class="text-lg font-semibold pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">Danh sách Khóa học</h1>
+                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                    <table class="data-table w-full text-left border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="py-2.5 px-3">Khóa học</th>
+                                <th class="py-2.5 px-3">Môn học</th>
+                                <th class="py-2.5 px-3">Giáo viên</th>
+                                <th class="py-2.5 px-3 text-right">Bài giảng</th>
+                                <th class="py-2.5 px-3 text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-[13px]">
+                            <tr th:each="c : ${courses}">
+                                <td class="py-2.5 px-3 font-medium" th:text="${c.title}">Khóa học</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${c.subjectName}">Môn</td>
+                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${c.teacher.fullName}">GV</td>
+                                <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${c.totalLessons}">0</td>
+                                <td class="py-2.5 px-3 text-right">
+                                    <form th:action="@{/admin/courses/{id}/delete(id=${c.id})}" method="post" onsubmit="return confirm('Xóa khóa học?')">
+                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

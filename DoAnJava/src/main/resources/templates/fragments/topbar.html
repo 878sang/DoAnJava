@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header th:fragment="topbar(pageTitle)"
+        class="h-14 bg-white dark:bg-[#09090B] border-b border-zinc-200/80 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+
+    <div class="flex items-center gap-2 min-w-0">
+        <button type="button" onclick="openMobileSidebar()" aria-label="Mở menu" class="lg:hidden btn-icon">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+
+        <button type="button" onclick="toggleDesktopSidebar()" title="Thu gọn thanh bên" aria-label="Thu gọn thanh bên"
+                class="hidden lg:inline-flex btn-icon">
+            <i id="desktop-collapse-icon" data-lucide="panel-left" class="w-4 h-4 transition-transform duration-150"></i>
+        </button>
+
+        <nav class="flex items-center gap-1.5 text-sm min-w-0" aria-label="Breadcrumb">
+            <a th:href="@{/}" class="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hidden sm:inline"
+               th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</a>
+            <span class="text-zinc-300 dark:text-zinc-700 hidden sm:inline">/</span>
+            <span th:text="${pageTitle != null ? pageTitle : 'Trang chủ'}"
+                  class="font-medium text-zinc-900 dark:text-zinc-100 truncate">Trang chủ</span>
+        </nav>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-2.5 justify-end">
+        <button type="button" onclick="toggleTheme()" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện" class="btn-icon">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+
+        <!-- Thông báo -->
+        <div class="relative" data-dropdown-container th:if="${currentUser != null}">
+            <button type="button" onclick="toggleDropdown('notif-dropdown')" aria-label="Thông báo" class="relative btn-icon">
+                <i data-lucide="bell" class="w-4 h-4"></i>
+                <span id="notif-dot" th:if="${unreadCount != null and unreadCount > 0}"
+                      class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+            </button>
+
+            <div id="notif-dropdown"
+                 class="hidden absolute right-0 mt-2 w-80 bg-white dark:bg-zinc-900 rounded-lg shadow-lg border border-zinc-200 dark:border-zinc-800 p-3 z-40">
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
+                    <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Thông báo</span>
+                    <button type="button" onclick="markAllNotificationsRead()" class="text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                        Đánh dấu đã đọc
+                    </button>
+                </div>
+                <div id="notif-list" class="space-y-1.5 text-xs max-h-60 overflow-y-auto custom-scrollbar">
+                    <div th:if="${#lists.isEmpty(notifications)}" class="py-4 text-center text-zinc-400">
+                        Không có thông báo mới.
+                    </div>
+                    <a th:each="n : ${notifications}" th:href="@{${n.link != null ? n.link : '/notifications'}}"
+                       class="block p-2 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                       th:classappend="${!n.read} ? ' bg-zinc-50 dark:bg-zinc-800/70 notif-unread' : ''">
+                        <p class="font-medium text-zinc-800 dark:text-zinc-100" th:text="${n.title}">Tiêu đề</p>
+                        <p class="text-[11px] text-zinc-400 mt-0.5 line-clamp-2" th:text="${n.message}">Nội dung</p>
+                    </a>
+                </div>
+                <div class="pt-2 mt-2 border-t border-zinc-100 dark:border-zinc-800 text-center">
+                    <a th:href="@{/notifications}" class="text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:underline">
+                        Xem tất cả thông báo →
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tài khoản -->
+        <div class="relative pl-1.5 border-l border-zinc-200 dark:border-zinc-800" data-dropdown-container th:if="${currentUser != null}">
+            <button type="button" onclick="toggleDropdown('user-dropdown')"
+                    class="flex items-center gap-2 rounded-md p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer">
+                <img th:if="${currentUser.avatar != null and !currentUser.avatar.isBlank()}"
+                     th:src="@{${currentUser.avatar}}" alt="Avatar" class="w-6 h-6 rounded-md object-cover">
+                <span th:unless="${currentUser.avatar != null and !currentUser.avatar.isBlank()}"
+                      class="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[11px] font-semibold flex items-center justify-center"
+                      th:text="${currentUser.initials}">U</span>
+                <span class="hidden md:block text-xs font-medium text-zinc-700 dark:text-zinc-200"
+                      th:text="${currentUser.fullName}">Người dùng</span>
+            </button>
+
+            <div id="user-dropdown"
+                 class="hidden absolute right-0 mt-2 w-52 bg-white dark:bg-zinc-900 rounded-lg shadow-lg border border-zinc-200 dark:border-zinc-800 py-1 z-40 text-xs">
+                <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
+                    <p class="font-medium text-zinc-900 dark:text-zinc-100 truncate" th:text="${currentUser.fullName}">Tên</p>
+                    <p class="text-[11px] text-zinc-400 truncate" th:text="${currentUser.email}">email@learnx.edu.vn</p>
+                </div>
+                <a th:href="@{/profile}" class="block w-full px-3 py-1.5 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    Hồ sơ &amp; Bảo mật
+                </a>
+                <a th:href="@{/notifications}" class="block w-full px-3 py-1.5 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    Trung tâm thông báo
+                </a>
+                <a th:if="${currentUser.role.name() != 'ADMIN'}" th:href="@{/contact}" class="block w-full px-3 py-1.5 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    Liên hệ &amp; Góp ý
+                </a>
+                <form th:action="@{/logout}" method="post" class="border-t border-zinc-100 dark:border-zinc-800 mt-1 pt-1">
+                    <button type="submit" class="w-full px-3 py-1.5 text-left text-rose-600 dark:text-rose-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+                        Đăng xuất
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</header>
+</body>
+</html>

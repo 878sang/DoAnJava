@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Chấm bài tập')}"></head>
+<body class="bg-white dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('homeworks')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Chấm bài tập')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-5xl mx-auto space-y-5">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <div class="pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <a th:href="@{/teacher/homeworks}" class="text-xs text-zinc-500 hover:underline">← Danh sách bài tập</a>
+                    <h1 class="text-lg font-semibold mt-0.5" th:text="${homework.title}">Bài tập</h1>
+                    <p class="text-xs text-zinc-500 mt-1" th:text="${homework.description}"></p>
+                </div>
+
+                <div th:if="${#lists.isEmpty(submissions)}" class="py-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-400">
+                    Chưa có học sinh nào nộp bài tập này.
+                </div>
+
+                <div class="space-y-4" th:if="${!#lists.isEmpty(submissions)}">
+                    <div th:each="sub : ${submissions}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-3 text-xs">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-semibold text-sm" th:text="${sub.student.fullName}">Học sinh</p>
+                                <p class="text-zinc-400 tabular-nums" th:text="'Nộp lúc: ' + ${#temporals.format(sub.submitTime, 'dd/MM/yyyy HH:mm')}"></p>
+                            </div>
+                            <a th:if="${sub.fileUrl != null}" th:href="@{${sub.fileUrl}}" target="_blank" class="btn btn-secondary text-xs">Tải tệp bài làm</a>
+                        </div>
+                        <p th:if="${sub.content != null}" class="p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300" th:text="${sub.content}"></p>
+
+                        <form th:action="@{/teacher/submissions/{id}/grade(id=${sub.id})}" method="post" class="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                            <input name="score" type="number" step="0.25" min="0" max="10" required th:value="${sub.score}" placeholder="Điểm (0-10)" class="form-input w-28">
+                            <input name="feedback" type="text" th:value="${sub.teacherFeedback}" placeholder="Nhận xét của giáo viên..." class="form-input flex-1">
+                            <button type="submit" class="btn btn-primary">Lưu điểm</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>
