@@ -1,9 +1,11 @@
 package com.doan.controller;
 
+import com.doan.config.AuthInterceptor;
 import com.doan.config.DataInitializer;
 import com.doan.entity.*;
 import com.doan.repository.*;
 import com.doan.util.PasswordUtil;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +27,11 @@ public class AdminController {
     private final ExamAttemptRepository attemptRepo;
     private final HomeworkRepository homeworkRepo;
     private final DocumentRepository docRepo;
+    private final FolderRepository folderRepo;
     private final ContactFeedbackRepository feedbackRepo;
     private final SiteSettingRepository settingRepo;
     private final NavMenuRepository navMenuRepo;
+    private final AppNotificationRepository notificationRepo;
 
     @GetMapping("/dashboard")
     @Transactional(readOnly = true)
@@ -122,8 +126,12 @@ public class AdminController {
 
     @GetMapping("/classes/{id}")
     @Transactional(readOnly = true)
-    public String classDetail(@PathVariable Long id, Model model) {
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
+    public String classDetail(@PathVariable Long id, Model model, RedirectAttributes ra) {
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/admin/classes";
+        }
         model.addAttribute("schoolClass", cls);
         model.addAttribute("classExams", examRepo.findBySchoolClassOrderByCreatedAtDesc(cls));
         model.addAttribute("classHomeworks", homeworkRepo.findBySchoolClassOrderByCreatedAtDesc(cls));
@@ -131,9 +139,47 @@ public class AdminController {
     }
 
     @PostMapping("/classes/{id}/delete")
+    @Transactional
     public String deleteClass(@PathVariable Long id, RedirectAttributes ra) {
-        classRepo.deleteById(id);
-        ra.addFlashAttribute("warningMessage", "Đã xóa lớp học.");
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/admin/classes";
+        }
+        String className = cls.getClassName();
+        int studentCount = cls.getStudents().size();
+        List<Homework> linkedHomeworks = homeworkRepo.findBySchoolClassOrderByCreatedAtDesc(cls);
+        for (Homework hw : linkedHomeworks) hw.setSchoolClass(null);
+        homeworkRepo.saveAll(linkedHomeworks);
+
+        List<Exam> linkedExams = examRepo.findBySchoolClassOrderByCreatedAtDesc(cls);
+        for (Exam exam : linkedExams) exam.setSchoolClass(null);
+        examRepo.saveAll(linkedExams);
+
+        List<Course> linkedCourses = courseRepo.findBySchoolClass(cls);
+        for (Course course : linkedCourses) course.setSchoolClass(null);
+        courseRepo.saveAll(linkedCourses);
+
+        List<Document> linkedDocs = docRepo.findBySchoolClass(cls);
+        for (Document doc : linkedDocs) doc.setSchoolClass(null);
+        docRepo.saveAll(linkedDocs);
+
+        List<Folder> linkedFolders = folderRepo.findBySchoolClass(cls);
+        for (Folder folder : linkedFolders) folder.setSchoolClass(null);
+        folderRepo.saveAll(linkedFolders);
+
+        cls.getStudents().clear();
+        classRepo.saveAndFlush(cls);
+        classRepo.delete(cls);
+
+        if (studentCount > 0 || !linkedHomeworks.isEmpty()) {
+            ra.addFlashAttribute("warningMessage",
+                    "Đã xóa lớp học \"" + className + "\" (đã gỡ " + studentCount
+                            + " học sinh khỏi lớp và giữ lại " + linkedHomeworks.size()
+                            + " bài tập ở chế độ chung).");
+        } else {
+            ra.addFlashAttribute("warningMessage", "Đã xóa lớp học \"" + className + "\".");
+        }
         return "redirect:/admin/classes";
     }
 
@@ -255,20 +301,44 @@ public class AdminController {
 
     @GetMapping("/contacts")
     @Transactional(readOnly = true)
-    public String contacts(Model model) {
-        model.addAttribute("contacts", feedbackRepo.findAllByOrderByCreatedAtDesc());
+    public String contacts(@RequestParam(defaultValue = "all") String status, Model model) {
+        List<ContactFeedback> list = switch (status) {
+            case "pending", "resolved" -> feedbackRepo.findByStatusOrderByCreatedAtDesc(status);
+            default -> feedbackRepo.findAllByOrderByCreatedAtDesc();
+        };
+        model.addAttribute("contacts", list);
+        model.addAttribute("status", status);
+        model.addAttribute("pendingCount", feedbackRepo.countByStatus("pending"));
         return "admin/contacts";
     }
 
     @PostMapping("/contacts/{id}/resolve")
+    @Transactional
     public String resolveContact(@PathVariable Long id,
                                  @RequestParam(required = false) String adminNotes,
+                                 HttpSession session,
                                  RedirectAttributes ra) {
         ContactFeedback fb = feedbackRepo.findById(id).orElseThrow();
         fb.setStatus("resolved");
         fb.setAdminNotes(adminNotes);
         feedbackRepo.save(fb);
-        ra.addFlashAttribute("successMessage", "Đã đánh dấu phản hồi là đã xử lý.");
+
+        // Báo lại cho người đã gửi phản hồi
+        if (fb.getUser() != null) {
+            Long adminId = (Long) session.getAttribute(AuthInterceptor.SESSION_USER_ID);
+            User admin = adminId != null ? userRepo.findById(adminId).orElse(null) : null;
+            String note = (adminNotes != null && !adminNotes.isBlank()) ? ": " + adminNotes.trim() : ".";
+            notificationRepo.save(AppNotification.builder()
+                    .user(fb.getUser())
+                    .sender(admin)
+                    .type("SYSTEM")
+                    .title("Phản hồi của bạn đã được xử lý")
+                    .message("Phản hồi \"" + fb.getSubject() + "\" đã được Quản trị viên xử lý" + note)
+                    .link("/contact")
+                    .build());
+        }
+
+        ra.addFlashAttribute("successMessage", "Đã đánh dấu phản hồi là đã xử lý và thông báo cho người gửi.");
         return "redirect:/admin/contacts";
     }
 

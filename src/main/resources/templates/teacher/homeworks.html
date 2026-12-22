@@ -15,7 +15,18 @@
                         <h1 class="text-lg font-semibold">Quản lý Bài tập về nhà</h1>
                         <p class="text-xs text-zinc-500 mt-0.5">Hỗ trợ cả bài tập nộp tệp tự luận và phiếu trả lời trắc nghiệm tự chấm điểm.</p>
                     </div>
-                    <button type="button" onclick="openModal('modal-create-hw')" class="btn btn-primary">+ Giao bài tập</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <form th:action="@{/teacher/homeworks}" method="get" class="flex items-center gap-2">
+                            <select name="classId" onchange="this.form.submit()" class="form-input text-xs py-1.5 w-48" aria-label="Lọc theo lớp học">
+                                <option value="" th:selected="${selectedClassId == null}">Tất cả lớp học</option>
+                                <option value="0" th:selected="${selectedClassId != null and selectedClassId == 0}">Bài tập chung (không gắn lớp)</option>
+                                <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"
+                                        th:selected="${selectedClassId != null and selectedClassId == cls.id}"></option>
+                            </select>
+                            <a th:if="${selectedClassId != null}" th:href="@{/teacher/homeworks}" class="btn btn-secondary text-xs py-1.5 px-2.5">Xóa lọc</a>
+                        </form>
+                        <button type="button" onclick="openModal('modal-create-hw')" class="btn btn-primary">+ Giao bài tập</button>
+                    </div>
                 </div>
 
                 <!-- Thống kê bài nộp -->
@@ -47,17 +58,26 @@
                             </tr>
                         </thead>
                         <tbody class="text-[13px]">
+                            <tr th:if="${#lists.isEmpty(homeworks)}">
+                                <td colspan="6" class="py-8 text-center text-xs text-zinc-400">Chưa có bài tập nào phù hợp với bộ lọc hiện tại.</td>
+                            </tr>
                             <tr th:each="hw : ${homeworks}">
-                                <td class="py-2.5 px-3 font-medium" th:text="${hw.title}">Bài tập</td>
+                                <td class="py-2.5 px-3 font-medium">
+                                    <a th:href="@{/teacher/homeworks/{id}(id=${hw.id})}" class="hover:underline" th:text="${hw.title}">Bài tập</a>
+                                </td>
                                 <td class="py-2.5 px-3 text-xs text-zinc-500"
                                     th:text="${hw.submissionMode == 'answers' ? 'Phiếu trắc nghiệm (' + hw.questionCount + ' câu)' : 'Nộp tệp / Tự luận'}">File</td>
                                 <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${hw.schoolClass != null ? hw.schoolClass.className : 'Chung'}">Lớp</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500 tabular-nums"
-                                    th:text="${hw.deadline != null ? #temporals.format(hw.deadline, 'dd/MM/yyyy HH:mm') : '—'}">Hạn</td>
+                                <td class="py-2.5 px-3 text-xs tabular-nums">
+                                    <span class="text-zinc-500" th:text="${hw.deadline != null ? #temporals.format(hw.deadline, 'dd/MM/yyyy HH:mm') : '—'}">Hạn</span>
+                                    <span th:if="${hw.overdue}" class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-[10px] font-medium">Quá hạn</span>
+                                </td>
                                 <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${hw.submissions.size()}">0</td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
+                                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
                                     <a th:href="@{/teacher/homeworks/{id}(id=${hw.id})}" class="btn btn-secondary text-xs py-1 px-2">Bài nộp &amp; Điểm</a>
-                                    <form th:action="@{/teacher/homeworks/{id}/delete(id=${hw.id})}" method="post" class="inline" onsubmit="return confirm('Xóa bài tập này?')">
+                                    <a th:href="@{/teacher/homeworks/{id}#edit-homework(id=${hw.id})}" class="btn btn-secondary text-xs py-1 px-2">Sửa</a>
+                                    <form th:action="@{/teacher/homeworks/{id}/delete(id=${hw.id})}" method="post" class="inline"
+                                          onsubmit="return confirm('Bạn có chắc chắn muốn xóa bài tập này?')">
                                         <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
                                     </form>
                                 </td>
@@ -86,7 +106,9 @@
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="form-label">Hình thức nộp</label>
-                    <select id="hw-mode" name="submissionMode" onchange="document.getElementById('hw-key-wrap').classList.toggle('hidden', this.value !== 'answers')" class="form-input">
+                    <select id="hw-mode" name="submissionMode"
+                            onchange="const isAns = this.value === 'answers'; document.getElementById('hw-key-wrap').classList.toggle('hidden', !isAns); document.getElementById('hw-answer-key').required = isAns;"
+                            class="form-input">
                         <option value="file">Nộp tệp / Tự luận</option>
                         <option value="answers">Phiếu trắc nghiệm tự chấm</option>
                     </select>
@@ -94,14 +116,15 @@
                 <div>
                     <label class="form-label">Lớp học</label>
                     <select name="classId" class="form-input">
-                        <option value="">Tất cả</option>
+                        <option value="">Tất cả (Chung)</option>
                         <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"></option>
                     </select>
                 </div>
             </div>
             <div id="hw-key-wrap" class="hidden space-y-2">
-                <label class="form-label">Đáp án chuẩn (cách nhau dấu phẩy, VD: <code>A,B,C,D,A</code>)</label>
-                <input name="answerKey" type="text" placeholder="A,B,C,D,A" class="form-input font-mono uppercase">
+                <label class="form-label">Đáp án chuẩn <span class="text-rose-500">*</span> (VD: <code>A,B,C,D,A</code>)</label>
+                <input id="hw-answer-key" name="answerKey" type="text" placeholder="A,B,C,D,A" class="form-input font-mono uppercase">
+                <p class="text-[11px] text-zinc-400">Chỉ nhập các đáp án A, B, C hoặc D cách nhau bởi dấu phẩy.</p>
                 <label class="flex items-center gap-1.5 text-xs cursor-pointer">
                     <input type="checkbox" name="showAnswerToStudents" value="true" checked> Hiển thị đáp án cho học sinh sau khi nộp
                 </label>

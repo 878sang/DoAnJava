@@ -22,6 +22,11 @@
                             <option value="EXCEL" th:selected="${selectedType == 'EXCEL'}">Excel</option>
                             <option value="SLIDE" th:selected="${selectedType == 'SLIDE'}">Slide</option>
                         </select>
+                        <select name="folderId" class="form-input w-40">
+                            <option value="">Mọi thư mục</option>
+                            <option th:each="f : ${folders}" th:value="${f.id}" th:text="${f.name}"
+                                    th:selected="${selectedFolderId != null and selectedFolderId == f.id}"></option>
+                        </select>
                         <button type="submit" class="btn btn-secondary">Lọc</button>
                     </form>
                 </div>
@@ -44,7 +49,7 @@
                             </tr>
                             <tr th:each="doc : ${documents}">
                                 <td class="py-2.5 px-3 font-medium" th:text="${doc.title}">Tài liệu</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${doc.fileType}">PDF</td>
+                                <td class="py-2.5 px-3"><span class="badge" th:text="${doc.fileType}">PDF</span></td>
                                 <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${doc.folder != null ? doc.folder.name : (doc.schoolClass != null ? doc.schoolClass.className : 'Chung')}">Chung</td>
                                 <td class="py-2.5 px-3 text-right text-xs text-zinc-500 tabular-nums" th:text="${doc.formattedSize}">1 MB</td>
                                 <td class="py-2.5 px-3 text-xs text-zinc-600 dark:text-zinc-400" th:text="${doc.teacher.fullName}">GV</td>

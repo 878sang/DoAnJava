@@ -33,6 +33,30 @@
                     </div>
                 </form>
 
+                <!-- Lịch sử phản hồi của tôi -->
+                <div>
+                    <h2 class="text-sm font-semibold mb-3">Phản hồi đã gửi</h2>
+                    <div th:if="${#lists.isEmpty(myFeedbacks)}"
+                         class="py-8 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-400">
+                        Bạn chưa gửi phản hồi nào.
+                    </div>
+                    <div class="space-y-3">
+                        <div th:each="f : ${myFeedbacks}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-semibold text-sm" th:text="${f.subject}">Tiêu đề</span>
+                                <span class="badge" th:classappend="'badge-' + ${f.status}"
+                                      th:text="${f.status == 'resolved' ? 'Đã xử lý' : 'Chờ xử lý'}">Chờ xử lý</span>
+                            </div>
+                            <p class="text-zinc-600 dark:text-zinc-300" th:text="${f.message}"></p>
+                            <p th:if="${f.adminNotes != null and !f.adminNotes.isBlank()}"
+                               class="text-emerald-700 dark:text-emerald-400"
+                               th:text="'Phản hồi từ quản trị viên: ' + ${f.adminNotes}"></p>
+                            <p class="text-[11px] text-zinc-400"
+                               th:text="${f.createdAt != null ? #temporals.format(f.createdAt, 'dd/MM/yyyy HH:mm') : ''}"></p>
+                        </div>
+                    </div>
+                </div>
+
                 <footer th:replace="~{fragments/footer :: footer}"></footer>
             </div>
         </main>

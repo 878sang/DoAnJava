@@ -21,6 +21,25 @@
                     </div>
                 </div>
 
+                <!-- Tìm kiếm & lọc theo thư mục -->
+                <form th:action="@{/teacher/documents}" method="get" class="flex flex-wrap items-center gap-2 mb-3">
+                    <input name="q" th:value="${q}" type="text" placeholder="Tìm tên tài liệu..." class="form-input w-56">
+                    <select name="folderId" onchange="this.form.submit()" class="form-input w-44">
+                        <option value="">Mọi thư mục</option>
+                        <option th:each="f : ${folders}" th:value="${f.id}" th:text="${f.name}"
+                                th:selected="${selectedFolderId != null and selectedFolderId == f.id}"></option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary">Lọc</button>
+
+                    <th:block th:if="${selectedFolderId != null}">
+                        <button type="button" onclick="openModal('modal-rename-folder')" class="btn btn-secondary text-xs">Đổi tên thư mục</button>
+                        <button type="submit" form="form-delete-folder" class="btn btn-danger text-xs">Xóa thư mục</button>
+                    </th:block>
+                </form>
+                <form th:if="${selectedFolderId != null}" id="form-delete-folder"
+                      th:action="@{/teacher/folders/{id}/delete(id=${selectedFolderId})}" method="post"
+                      onsubmit="return confirm('Xóa thư mục? Tài liệu bên trong vẫn được giữ lại.')"></form>
+
                 <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
                     <table class="data-table w-full text-left border-collapse">
                         <thead>
@@ -34,17 +53,30 @@
                             </tr>
                         </thead>
                         <tbody class="text-[13px]">
+                            <tr th:if="${#lists.isEmpty(documents)}">
+                                <td colspan="6" class="py-10 text-center text-xs text-zinc-400">Không tìm thấy tài liệu nào.</td>
+                            </tr>
                             <tr th:each="d : ${documents}">
                                 <td class="py-2.5 px-3 font-medium" th:text="${d.title}">Tài liệu</td>
                                 <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${d.folder != null ? d.folder.name : '—'}">—</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${d.fileType}">PDF</td>
+                                <td class="py-2.5 px-3"><span class="badge" th:text="${d.fileType}">PDF</span></td>
                                 <td class="py-2.5 px-3 text-right text-xs text-zinc-500 tabular-nums" th:text="${d.formattedSize}">—</td>
-                                <td class="py-2.5 px-3 text-xs" th:text="${d.public ? 'Công khai' : 'Theo lớp'}">Công khai</td>
+                                <td class="py-2.5 px-3">
+                                    <span class="badge" th:classappend="${d.public} ? ' badge-resolved' : ' badge-pending'"
+                                          th:text="${d.public ? 'Công khai' : 'Theo lớp'}">Công khai</span>
+                                </td>
                                 <td class="py-2.5 px-3 text-right space-x-1">
                                     <button type="button"
                                             th:data-title="${d.title}" th:data-url="@{${d.fileUrl}}"
                                             onclick="openFilePreview(this.dataset.title, this.dataset.url)"
                                             class="btn btn-secondary text-xs py-1 px-2">Xem trước</button>
+                                    <button type="button"
+                                            th:data-id="${d.id}" th:data-title="${d.title}"
+                                            th:data-folder="${d.folder != null ? d.folder.id : ''}"
+                                            th:data-class="${d.schoolClass != null ? d.schoolClass.id : ''}"
+                                            th:data-public="${d.public}"
+                                            onclick="openEditDoc(this)"
+                                            class="btn btn-secondary text-xs py-1 px-2">Sửa</button>
                                     <form th:action="@{/teacher/documents/{id}/delete(id=${d.id})}" method="post" class="inline" onsubmit="return confirm('Xóa tài liệu này?')">
                                         <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
                                     </form>
@@ -119,6 +151,71 @@
     </div>
 </div>
 
+<!-- Modal: đổi tên thư mục (chỉ có khi đang chọn một thư mục) -->
+<div th:if="${selectedFolderId != null}" id="modal-rename-folder" data-modal
+     class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-sm w-full border border-zinc-200 dark:border-zinc-800 p-5">
+        <h3 class="font-semibold text-sm mb-3">Đổi tên thư mục</h3>
+        <form th:action="@{/teacher/folders/{id}/rename(id=${selectedFolderId})}" method="post" class="space-y-3">
+            <input name="name" type="text" required placeholder="Tên mới..." class="form-input">
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-rename-folder')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: sửa tài liệu (dùng chung cho mọi dòng, điền dữ liệu bằng openEditDoc) -->
+<div id="modal-edit-doc" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+            <h3 class="font-semibold text-sm">Sửa tài liệu</h3>
+            <button type="button" onclick="closeModal('modal-edit-doc')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="form-edit-doc" method="post" class="space-y-3.5">
+            <div>
+                <label class="form-label">Tên tài liệu <span class="text-rose-500">*</span></label>
+                <input name="title" type="text" required class="form-input">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="form-label">Thư mục</label>
+                    <select name="folderId" class="form-input">
+                        <option value="">Không chọn</option>
+                        <option th:each="f : ${folders}" th:value="${f.id}" th:text="${f.name}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Lớp học</label>
+                    <select name="classId" class="form-input">
+                        <option value="">Tất cả</option>
+                        <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"></option>
+                    </select>
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" name="isPublic" value="true"> Công khai trên kho học liệu
+            </label>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('modal-edit-doc')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openEditDoc(btn) {
+        const f = document.getElementById('form-edit-doc');
+        f.action = '/teacher/documents/' + btn.dataset.id + '/update';
+        f.elements['title'].value = btn.dataset.title;
+        f.elements['folderId'].value = btn.dataset.folder || '';
+        f.elements['classId'].value = btn.dataset.class || '';
+        f.elements['isPublic'].checked = btn.dataset.public === 'true';
+        openModal('modal-edit-doc');
+    }
+</script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

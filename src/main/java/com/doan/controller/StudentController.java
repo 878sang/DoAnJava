@@ -344,11 +344,43 @@ public class StudentController {
 
     // ==================== 3. BÀI TẬP VỀ NHÀ (TỆP & PHIẾU TRẮC NGHIỆM TỰ CHẤM) ====================
 
+    private boolean canStudentAccessHomework(User student, Homework hw) {
+        if (hw.getSchoolClass() == null) {
+            return true;
+        }
+        return hw.getSchoolClass().getStudents().stream()
+                .anyMatch(s -> s.getId().equals(student.getId()));
+    }
+
     @GetMapping("/homeworks")
     @Transactional(readOnly = true)
-    public String homeworks(HttpSession session, Model model) {
+    public String homeworks(@RequestParam(required = false) Long classId,
+                            HttpSession session, Model model, RedirectAttributes ra) {
         User student = currentUser(session);
-        List<Homework> homeworks = homeworkRepo.findAllByOrderByCreatedAtDesc();
+        if (student.getRole() != User.Role.STUDENT) {
+            ra.addFlashAttribute("warningMessage", "Trang nộp bài tập chỉ dành cho tài khoản học sinh.");
+            return "redirect:" + AuthInterceptor.homeFor(student);
+        }
+
+        List<SchoolClass> myClasses = classRepo.findByStudentsContainingOrderByCreatedAtDesc(student);
+        Set<Long> myClassIds = myClasses.stream().map(SchoolClass::getId).collect(Collectors.toSet());
+
+        List<Homework> homeworks = homeworkRepo.findAllByOrderByCreatedAtDesc().stream()
+                .filter(hw -> hw.getSchoolClass() == null || myClassIds.contains(hw.getSchoolClass().getId()))
+                .toList();
+
+        if (classId != null) {
+            if (classId == 0L) {
+                homeworks = homeworks.stream().filter(hw -> hw.getSchoolClass() == null).toList();
+            } else if (myClassIds.contains(classId)) {
+                homeworks = homeworks.stream()
+                        .filter(hw -> hw.getSchoolClass() != null && hw.getSchoolClass().getId().equals(classId))
+                        .toList();
+            } else {
+                homeworks = List.of();
+            }
+        }
+
         Map<Long, HomeworkSubmission> submissionMap = new HashMap<>();
         for (Homework hw : homeworks) {
             submissionRepo.findByHomeworkAndStudent(hw, student).ifPresent(s -> submissionMap.put(hw.getId(), s));
@@ -356,40 +388,77 @@ public class StudentController {
 
         model.addAttribute("homeworks", homeworks);
         model.addAttribute("submissionMap", submissionMap);
+        model.addAttribute("myClasses", myClasses);
+        model.addAttribute("selectedClassId", classId);
         return "student/homeworks";
     }
 
     @PostMapping("/homeworks/{id}/submit")
+    @Transactional
     public String submitHomework(@PathVariable Long id,
                                  @RequestParam(required = false) String content,
                                  @RequestParam(required = false) MultipartFile file,
                                  HttpServletRequest request,
                                  HttpSession session, RedirectAttributes ra) {
         User student = currentUser(session);
-        Homework hw = homeworkRepo.findById(id).orElseThrow();
+        if (student.getRole() != User.Role.STUDENT) {
+            ra.addFlashAttribute("warningMessage", "Chỉ tài khoản học sinh mới có thể nộp bài tập.");
+            return "redirect:" + AuthInterceptor.homeFor(student);
+        }
 
-        HomeworkSubmission sub = submissionRepo.findByHomeworkAndStudent(hw, student)
+        Homework hw = homeworkRepo.findById(id).orElse(null);
+        if (hw == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy bài tập.");
+            return "redirect:/student/homeworks";
+        }
+        if (!canStudentAccessHomework(student, hw)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không thuộc lớp học được giao bài tập này nên không thể nộp bài.");
+            return "redirect:/student/homeworks";
+        }
+
+        Optional<HomeworkSubmission> existingOpt = submissionRepo.findByHomeworkAndStudent(hw, student);
+        boolean isResubmit = existingOpt.isPresent();
+        HomeworkSubmission sub = existingOpt
                 .orElse(HomeworkSubmission.builder().homework(hw).student(student).build());
+
+        LocalDateTime now = LocalDateTime.now();
+        boolean late = hw.getDeadline() != null && now.isAfter(hw.getDeadline());
 
         if ("answers".equalsIgnoreCase(hw.getSubmissionMode()) && hw.getAnswerKey() != null) {
             String[] keys = hw.getAnswerKeyArray();
             List<String> studentAnswers = new ArrayList<>();
             int correct = 0;
+            int blankCount = 0;
             for (int i = 0; i < keys.length; i++) {
                 String ans = request.getParameter("ans_" + i);
-                String norm = ans != null ? ans.trim().toUpperCase() : "-";
+                String norm = (ans != null && !ans.isBlank()) ? ans.trim().toUpperCase() : "-";
+                if ("-".equals(norm)) {
+                    blankCount++;
+                }
                 studentAnswers.add(norm);
                 if (keys[i].trim().equalsIgnoreCase(norm)) {
                     correct++;
                 }
             }
             double autoScore = keys.length > 0 ? Math.round((correct * 10.0 / keys.length) * 100.0) / 100.0 : 0.0;
+            autoScore = Math.max(0.0, Math.min(10.0, autoScore));
+
             sub.setAnswers(String.join(",", studentAnswers));
-            sub.setContent("Phiếu trả lời: " + String.join(", ", studentAnswers) + " (Đúng " + correct + "/" + keys.length + " câu)");
+            String summary = "Phiếu trả lời: " + String.join(", ", studentAnswers)
+                    + " (Đúng " + correct + "/" + keys.length + " câu"
+                    + (blankCount > 0 ? ", bỏ trống " + blankCount + " câu" : "") + ")";
+            sub.setContent(summary);
             sub.setScore(autoScore);
-            sub.setSubmitTime(LocalDateTime.now());
+            sub.setSubmitTime(now);
             submissionRepo.save(sub);
-            ra.addFlashAttribute("successMessage", "Đã nộp phiếu trắc nghiệm! Điểm tự động: " + autoScore + "/10.");
+
+            String actionLabel = isResubmit ? "Đã cập nhật phiếu trắc nghiệm" : "Đã nộp phiếu trắc nghiệm";
+            String lateNote = late ? " (Nộp muộn sau hạn)" : "";
+            if (late) {
+                ra.addFlashAttribute("warningMessage", actionLabel + lateNote + "! Điểm tự động: " + autoScore + "/10.");
+            } else {
+                ra.addFlashAttribute("successMessage", actionLabel + "! Điểm tự động: " + autoScore + "/10.");
+            }
             return "redirect:/student/homeworks";
         }
 
@@ -401,10 +470,15 @@ public class StudentController {
 
         if (content != null && !content.isBlank()) sub.setContent(content.trim());
         if (fileUrl != null) sub.setFileUrl(fileUrl);
-        sub.setSubmitTime(LocalDateTime.now());
+        sub.setSubmitTime(now);
 
         submissionRepo.save(sub);
-        ra.addFlashAttribute("successMessage", "Đã nộp bài tập \"" + hw.getTitle() + "\".");
+        String actionLabel = isResubmit ? "Đã nộp lại bài tập" : "Đã nộp bài tập";
+        if (late) {
+            ra.addFlashAttribute("warningMessage", actionLabel + " \"" + hw.getTitle() + "\" (Nộp muộn sau hạn).");
+        } else {
+            ra.addFlashAttribute("successMessage", actionLabel + " \"" + hw.getTitle() + "\" đúng hạn.");
+        }
         return "redirect:/student/homeworks";
     }
 
@@ -412,32 +486,48 @@ public class StudentController {
 
     @GetMapping("/classes")
     @Transactional(readOnly = true)
-    public String classes(HttpSession session, Model model) {
+    public String classes(HttpSession session, Model model, RedirectAttributes ra) {
         User student = currentUser(session);
+        if (student.getRole() != User.Role.STUDENT) {
+            ra.addFlashAttribute("warningMessage", "Trang lớp học sinh chỉ dành cho tài khoản học sinh.");
+            return "redirect:" + AuthInterceptor.homeFor(student);
+        }
         model.addAttribute("classes", classRepo.findByStudentsContainingOrderByCreatedAtDesc(student));
         return "student/classes";
     }
 
     @PostMapping("/classes/join")
     @Transactional
-    public String joinClass(@RequestParam String joinCode, HttpSession session, RedirectAttributes ra) {
+    public String joinClass(@RequestParam(required = false) String joinCode, HttpSession session, RedirectAttributes ra) {
         User student = currentUser(session);
-        var clsOpt = classRepo.findByJoinCode(joinCode.trim().toUpperCase());
+        if (student.getRole() != User.Role.STUDENT) {
+            ra.addFlashAttribute("warningMessage", "Chỉ tài khoản học sinh mới có thể tham gia lớp bằng mã.");
+            return "redirect:" + AuthInterceptor.homeFor(student);
+        }
+        if (joinCode == null || joinCode.trim().isEmpty()) {
+            ra.addFlashAttribute("errorMessage", "Vui lòng nhập mã lớp học.");
+            return "redirect:/student/classes";
+        }
+        String normalizedCode = joinCode.trim().toUpperCase();
+        var clsOpt = classRepo.findByJoinCode(normalizedCode);
         if (clsOpt.isEmpty()) {
-            ra.addFlashAttribute("errorMessage", "Mã lớp \"" + joinCode + "\" không tồn tại.");
+            ra.addFlashAttribute("errorMessage", "Mã lớp \"" + normalizedCode + "\" không tồn tại.");
             return "redirect:/student/classes";
         }
         SchoolClass cls = clsOpt.get();
         if (cls.isLocked()) {
-            ra.addFlashAttribute("warningMessage", "Lớp học \"" + cls.getClassName() + "\" hiện đang bị khóa.");
+            ra.addFlashAttribute("warningMessage", "Lớp học \"" + cls.getClassName() + "\" hiện đang bị khóa, không thể tham gia.");
             return "redirect:/student/classes";
         }
-        if (cls.getStudents().add(student)) {
-            classRepo.save(cls);
-            ra.addFlashAttribute("successMessage", "Đã tham gia lớp \"" + cls.getClassName() + "\".");
-        } else {
-            ra.addFlashAttribute("infoMessage", "Bạn đã ở trong lớp này rồi.");
+        boolean alreadyJoined = cls.getStudents().stream()
+                .anyMatch(s -> s.getId().equals(student.getId()));
+        if (alreadyJoined) {
+            ra.addFlashAttribute("infoMessage", "Bạn đã tham gia lớp \"" + cls.getClassName() + "\" trước đó rồi.");
+            return "redirect:/student/classes";
         }
+        cls.getStudents().add(student);
+        classRepo.save(cls);
+        ra.addFlashAttribute("successMessage", "Đã tham gia lớp \"" + cls.getClassName() + "\" thành công.");
         return "redirect:/student/classes";
     }
 
@@ -445,8 +535,20 @@ public class StudentController {
     @Transactional
     public String leaveClass(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         User student = currentUser(session);
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
-        cls.getStudents().remove(student);
+        if (student.getRole() != User.Role.STUDENT) {
+            ra.addFlashAttribute("warningMessage", "Chỉ tài khoản học sinh mới có thể rời khỏi lớp.");
+            return "redirect:" + AuthInterceptor.homeFor(student);
+        }
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/student/classes";
+        }
+        boolean removed = cls.getStudents().removeIf(s -> s.getId().equals(student.getId()));
+        if (!removed) {
+            ra.addFlashAttribute("warningMessage", "Bạn không phải là thành viên của lớp học này.");
+            return "redirect:/student/classes";
+        }
         classRepo.save(cls);
         ra.addFlashAttribute("infoMessage", "Đã rời khỏi lớp \"" + cls.getClassName() + "\".");
         return "redirect:/student/classes";
@@ -458,9 +560,22 @@ public class StudentController {
     @Transactional(readOnly = true)
     public String documents(@RequestParam(required = false) String q,
                             @RequestParam(required = false, defaultValue = "ALL") String type,
+                            @RequestParam(required = false) Long folderId,
                             HttpSession session, Model model) {
         User student = currentUser(session);
-        List<Document> docs = docRepo.findVisibleToStudent(student);
+
+        // distinct(): câu query JOIN theo học sinh của lớp nên một tài liệu có thể bị lặp nhiều dòng
+        List<Document> docs = docRepo.findVisibleToStudent(student).stream().distinct().toList();
+
+        // Danh sách thư mục lấy trước khi lọc để dropdown luôn đầy đủ
+        List<Folder> folders = docs.stream()
+                .map(Document::getFolder)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Folder::getId, f -> f, (a, b) -> a))
+                .values().stream()
+                .sorted(Comparator.comparing(Folder::getName))
+                .toList();
+
         if (q != null && !q.isBlank()) {
             String kw = q.trim().toLowerCase();
             docs = docs.stream().filter(d -> d.getTitle().toLowerCase().contains(kw)).toList();
@@ -468,10 +583,17 @@ public class StudentController {
         if (!"ALL".equalsIgnoreCase(type)) {
             docs = docs.stream().filter(d -> type.equalsIgnoreCase(d.getFileType())).toList();
         }
+        if (folderId != null) {
+            docs = docs.stream()
+                    .filter(d -> d.getFolder() != null && d.getFolder().getId().equals(folderId))
+                    .toList();
+        }
 
         model.addAttribute("documents", docs);
+        model.addAttribute("folders", folders);
         model.addAttribute("q", q);
         model.addAttribute("selectedType", type);
+        model.addAttribute("selectedFolderId", folderId);
         return "student/documents";
     }
 }
