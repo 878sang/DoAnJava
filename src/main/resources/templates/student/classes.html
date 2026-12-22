@@ -37,7 +37,8 @@
                             <p class="text-xs text-zinc-500 mt-1" th:text="'Giáo viên: ' + ${cls.teacher.fullName}">GV</p>
                             <p class="text-xs text-zinc-400 mt-0.5" th:text="${cls.students.size()} + ' học sinh'"></p>
                         </div>
-                        <form th:action="@{/student/classes/{id}/leave(id=${cls.id})}" method="post" class="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                        <form th:action="@{/student/classes/{id}/leave(id=${cls.id})}" method="post" class="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800"
+                              onsubmit="return confirm('Bạn có chắc chắn muốn rời khỏi lớp học này?')">
                             <button type="submit" class="btn btn-secondary w-full text-xs text-rose-600">Rời khỏi lớp</button>
                         </form>
                     </div>

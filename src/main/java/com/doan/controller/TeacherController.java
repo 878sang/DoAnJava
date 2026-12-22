@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 @Controller
@@ -45,6 +46,38 @@ public class TeacherController {
     private User currentUser(HttpSession session) {
         Long id = (Long) session.getAttribute(AuthInterceptor.SESSION_USER_ID);
         return userRepo.findById(id).orElseThrow();
+    }
+
+    private boolean canManageClass(User user, SchoolClass cls) {
+        return user.getRole() == User.Role.ADMIN
+                || (cls.getTeacher() != null && cls.getTeacher().getId().equals(user.getId()));
+    }
+
+    private boolean canManageHomework(User user, Homework hw) {
+        return user.getRole() == User.Role.ADMIN
+                || (hw.getTeacher() != null && hw.getTeacher().getId().equals(user.getId()));
+    }
+
+    private String generateUniqueJoinCode() {
+        String code;
+        do {
+            code = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+        } while (classRepo.findByJoinCode(code).isPresent());
+        return code;
+    }
+
+    private String validateClassFields(String className, String academicYear) {
+        if (className == null || className.trim().isEmpty()) {
+            return "Tên lớp học không được để trống.";
+        }
+        String cleanName = className.trim();
+        if (cleanName.length() < 2 || cleanName.length() > 80) {
+            return "Tên lớp học phải từ 2 đến 80 ký tự.";
+        }
+        if (academicYear != null && academicYear.trim().length() > 30) {
+            return "Niên khóa không được vượt quá 30 ký tự.";
+        }
+        return null;
     }
 
     // ==================== 1. TỔNG QUAN GIÁO VIÊN ====================
@@ -80,25 +113,41 @@ public class TeacherController {
     }
 
     @PostMapping("/classes")
-    public String createClass(@RequestParam String className,
+    public String createClass(@RequestParam(required = false) String className,
                               @RequestParam(required = false) String academicYear,
                               HttpSession session, RedirectAttributes ra) {
         User teacher = currentUser(session);
-        String code = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String error = validateClassFields(className, academicYear);
+        if (error != null) {
+            ra.addFlashAttribute("errorMessage", error);
+            return "redirect:/teacher/classes";
+        }
+        String cleanName = className.trim();
+        String cleanYear = (academicYear != null && !academicYear.isBlank()) ? academicYear.trim() : "2026 - 2027";
+        String code = generateUniqueJoinCode();
         classRepo.save(SchoolClass.builder()
                 .teacher(teacher)
-                .className(className.trim())
-                .academicYear(academicYear != null && !academicYear.isBlank() ? academicYear.trim() : "2026 - 2027")
+                .className(cleanName)
+                .academicYear(cleanYear)
                 .joinCode(code)
                 .build());
-        ra.addFlashAttribute("successMessage", "Đã tạo lớp học \"" + className + "\" (Mã tham gia: " + code + ").");
+        ra.addFlashAttribute("successMessage", "Đã tạo lớp học \"" + cleanName + "\" (Mã tham gia: " + code + ").");
         return "redirect:/teacher/classes";
     }
 
     @GetMapping("/classes/{id}")
     @Transactional(readOnly = true)
-    public String classDetail(@PathVariable Long id, Model model) {
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
+    public String classDetail(@PathVariable Long id, HttpSession session, Model model, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/teacher/classes";
+        }
+        if (!canManageClass(teacher, cls)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền xem hoặc quản lý lớp học của giáo viên khác.");
+            return "redirect:/teacher/classes";
+        }
         model.addAttribute("schoolClass", cls);
         model.addAttribute("classExams", examRepo.findBySchoolClassOrderByCreatedAtDesc(cls));
         model.addAttribute("classHomeworks", homeworkRepo.findBySchoolClassOrderByCreatedAtDesc(cls));
@@ -107,40 +156,132 @@ public class TeacherController {
 
     @PostMapping("/classes/{id}/update")
     public String updateClass(@PathVariable Long id,
-                              @RequestParam String className,
+                              @RequestParam(required = false) String className,
                               @RequestParam(required = false) String academicYear,
-                              RedirectAttributes ra) {
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
+                              HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/teacher/classes";
+        }
+        if (!canManageClass(teacher, cls)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền chỉnh sửa lớp học của giáo viên khác.");
+            return "redirect:/teacher/classes";
+        }
+        String error = validateClassFields(className, academicYear);
+        if (error != null) {
+            ra.addFlashAttribute("errorMessage", error);
+            return "redirect:/teacher/classes/" + id;
+        }
         cls.setClassName(className.trim());
-        cls.setAcademicYear(academicYear);
+        cls.setAcademicYear(academicYear != null && !academicYear.isBlank() ? academicYear.trim() : null);
         classRepo.save(cls);
-        ra.addFlashAttribute("successMessage", "Đã cập nhật thông tin lớp học.");
+        ra.addFlashAttribute("successMessage", "Đã cập nhật thông tin lớp học \"" + cls.getClassName() + "\".");
         return "redirect:/teacher/classes/" + id;
     }
 
     @PostMapping("/classes/{id}/students/{studentId}/remove")
     @Transactional
-    public String removeStudentFromClass(@PathVariable Long id, @PathVariable Long studentId, RedirectAttributes ra) {
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
-        cls.getStudents().removeIf(s -> s.getId().equals(studentId));
+    public String removeStudentFromClass(@PathVariable Long id, @PathVariable Long studentId,
+                                         HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/teacher/classes";
+        }
+        if (!canManageClass(teacher, cls)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền quản lý học sinh của lớp học này.");
+            return "redirect:/teacher/classes";
+        }
+        boolean removed = cls.getStudents().removeIf(s -> s.getId().equals(studentId));
+        if (!removed) {
+            ra.addFlashAttribute("warningMessage", "Học sinh này không có trong danh sách lớp.");
+            return "redirect:/teacher/classes/" + id;
+        }
         classRepo.save(cls);
-        ra.addFlashAttribute("warningMessage", "Đã xóa học sinh khỏi lớp.");
+        ra.addFlashAttribute("warningMessage", "Đã gỡ học sinh khỏi lớp \"" + cls.getClassName() + "\".");
         return "redirect:/teacher/classes/" + id;
     }
 
     @PostMapping("/classes/{id}/toggle-lock")
-    public String toggleLock(@PathVariable Long id, RedirectAttributes ra) {
-        SchoolClass cls = classRepo.findById(id).orElseThrow();
+    public String toggleLock(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/teacher/classes";
+        }
+        if (!canManageClass(teacher, cls)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền khóa hoặc mở khóa lớp học của giáo viên khác.");
+            return "redirect:/teacher/classes";
+        }
         cls.setLocked(!cls.isLocked());
         classRepo.save(cls);
-        ra.addFlashAttribute("infoMessage", cls.isLocked() ? "Đã khóa lớp học." : "Đã mở khóa lớp học.");
+        ra.addFlashAttribute("infoMessage", cls.isLocked()
+                ? "Đã khóa lớp học \"" + cls.getClassName() + "\"."
+                : "Đã mở khóa lớp học \"" + cls.getClassName() + "\".");
         return "redirect:/teacher/classes";
     }
 
     @PostMapping("/classes/{id}/delete")
-    public String deleteClass(@PathVariable Long id, RedirectAttributes ra) {
-        classRepo.deleteById(id);
-        ra.addFlashAttribute("warningMessage", "Đã xóa lớp học.");
+    @Transactional
+    public String deleteClass(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        SchoolClass cls = classRepo.findById(id).orElse(null);
+        if (cls == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy lớp học.");
+            return "redirect:/teacher/classes";
+        }
+        if (!canManageClass(teacher, cls)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền xóa lớp học của giáo viên khác.");
+            return "redirect:/teacher/classes";
+        }
+        String className = cls.getClassName();
+        int studentCount = cls.getStudents().size();
+        List<Homework> linkedHomeworks = homeworkRepo.findBySchoolClassOrderByCreatedAtDesc(cls);
+        for (Homework hw : linkedHomeworks) {
+            hw.setSchoolClass(null);
+        }
+        homeworkRepo.saveAll(linkedHomeworks);
+
+        List<Exam> linkedExams = examRepo.findBySchoolClassOrderByCreatedAtDesc(cls);
+        for (Exam exam : linkedExams) {
+            exam.setSchoolClass(null);
+        }
+        examRepo.saveAll(linkedExams);
+
+        List<Course> linkedCourses = courseRepo.findBySchoolClass(cls);
+        for (Course course : linkedCourses) {
+            course.setSchoolClass(null);
+        }
+        courseRepo.saveAll(linkedCourses);
+
+        List<Document> linkedDocs = docRepo.findBySchoolClass(cls);
+        for (Document doc : linkedDocs) {
+            doc.setSchoolClass(null);
+        }
+        docRepo.saveAll(linkedDocs);
+
+        List<Folder> linkedFolders = folderRepo.findBySchoolClass(cls);
+        for (Folder folder : linkedFolders) {
+            folder.setSchoolClass(null);
+        }
+        folderRepo.saveAll(linkedFolders);
+
+        cls.getStudents().clear();
+        classRepo.saveAndFlush(cls);
+        classRepo.delete(cls);
+
+        if (studentCount > 0 || !linkedHomeworks.isEmpty()) {
+            ra.addFlashAttribute("warningMessage",
+                    "Đã xóa lớp học \"" + className + "\" (đã gỡ " + studentCount
+                            + " học sinh khỏi lớp và giữ lại " + linkedHomeworks.size()
+                            + " bài tập ở chế độ chung).");
+        } else {
+            ra.addFlashAttribute("warningMessage", "Đã xóa lớp học \"" + className + "\".");
+        }
         return "redirect:/teacher/classes";
     }
 
@@ -556,16 +697,46 @@ public class TeacherController {
 
     // ==================== 5. BÀI TẬP VỀ NHÀ (NỘP FILE & PHIẾU TRẮC NGHIỆM TỰ CHẤM) ====================
 
+    private String normalizeAndValidateAnswerKey(String rawKey) {
+        if (rawKey == null || rawKey.isBlank()) {
+            return null;
+        }
+        String[] parts = Arrays.stream(rawKey.toUpperCase().split("[,;\\s]+"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
+        if (parts.length == 0 || parts.length > 100) {
+            return null;
+        }
+        for (String p : parts) {
+            if (!Set.of("A", "B", "C", "D").contains(p)) {
+                return null;
+            }
+        }
+        return String.join(",", parts);
+    }
+
     @GetMapping("/homeworks")
     @Transactional(readOnly = true)
-    public String homeworks(HttpSession session, Model model) {
+    public String homeworks(@RequestParam(required = false) Long classId,
+                            HttpSession session, Model model) {
         User teacher = currentUser(session);
         List<Homework> list = homeworkRepo.findByTeacherOrderByCreatedAtDesc(teacher);
+        if (classId != null) {
+            if (classId == 0L) {
+                list = list.stream().filter(h -> h.getSchoolClass() == null).toList();
+            } else {
+                list = list.stream()
+                        .filter(h -> h.getSchoolClass() != null && h.getSchoolClass().getId().equals(classId))
+                        .toList();
+            }
+        }
         long totalSubs = list.stream().mapToLong(h -> h.getSubmissions().size()).sum();
         long gradedSubs = list.stream().flatMap(h -> h.getSubmissions().stream()).filter(s -> s.getScore() != null).count();
 
         model.addAttribute("homeworks", list);
         model.addAttribute("classes", classRepo.findByTeacherOrderByCreatedAtDesc(teacher));
+        model.addAttribute("selectedClassId", classId);
         model.addAttribute("totalSubs", totalSubs);
         model.addAttribute("gradedSubs", gradedSubs);
         model.addAttribute("ungradedSubs", totalSubs - gradedSubs);
@@ -573,72 +744,255 @@ public class TeacherController {
     }
 
     @PostMapping("/homeworks")
-    public String createHomework(@RequestParam String title,
+    public String createHomework(@RequestParam(required = false) String title,
                                  @RequestParam(required = false) String description,
                                  @RequestParam(required = false) Long classId,
                                  @RequestParam(required = false) String deadline,
                                  @RequestParam(defaultValue = "file") String submissionMode,
                                  @RequestParam(required = false) String answerKey,
-                                 @RequestParam(defaultValue = "true") boolean showAnswerToStudents,
+                                 @RequestParam(defaultValue = "false") boolean showAnswerToStudents,
                                  @RequestParam(required = false) MultipartFile attachmentFile,
                                  HttpSession session, RedirectAttributes ra) {
         User teacher = currentUser(session);
-        SchoolClass cls = classId != null ? classRepo.findById(classId).orElse(null) : null;
-        LocalDateTime dl = (deadline != null && !deadline.isBlank()) ? LocalDateTime.parse(deadline) : LocalDateTime.now().plusDays(7);
-        String attachUrl = fileStorageService.store(attachmentFile, "homeworks");
+        if (title == null || title.trim().isEmpty()) {
+            ra.addFlashAttribute("errorMessage", "Tiêu đề bài tập không được để trống.");
+            return "redirect:/teacher/homeworks";
+        }
+        String cleanTitle = title.trim();
+        if (cleanTitle.length() > 255) {
+            ra.addFlashAttribute("errorMessage", "Tiêu đề bài tập không được vượt quá 255 ký tự.");
+            return "redirect:/teacher/homeworks";
+        }
+        String mode = submissionMode != null ? submissionMode.trim().toLowerCase() : "file";
+        if (!"file".equals(mode) && !"answers".equals(mode)) {
+            ra.addFlashAttribute("errorMessage", "Hình thức nộp bài không hợp lệ.");
+            return "redirect:/teacher/homeworks";
+        }
+
+        SchoolClass cls = null;
+        if (classId != null) {
+            cls = classRepo.findById(classId).orElse(null);
+            if (cls == null || !canManageClass(teacher, cls)) {
+                ra.addFlashAttribute("errorMessage", "Bạn chỉ được giao bài tập cho lớp học thuộc quyền phụ trách của mình.");
+                return "redirect:/teacher/homeworks";
+            }
+        }
+
+        LocalDateTime dl;
+        if (deadline != null && !deadline.isBlank()) {
+            try {
+                dl = LocalDateTime.parse(deadline.trim());
+            } catch (DateTimeParseException ex) {
+                ra.addFlashAttribute("errorMessage", "Định dạng hạn nộp không hợp lệ.");
+                return "redirect:/teacher/homeworks";
+            }
+        } else {
+            dl = LocalDateTime.now().plusDays(7);
+        }
 
         String cleanKey = null;
         Integer qCount = null;
-        if ("answers".equalsIgnoreCase(submissionMode) && answerKey != null && !answerKey.isBlank()) {
-            String[] parts = Arrays.stream(answerKey.toUpperCase().split("[,;\\s]+"))
-                    .map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
-            cleanKey = String.join(",", parts);
-            qCount = parts.length;
+        if ("answers".equals(mode)) {
+            cleanKey = normalizeAndValidateAnswerKey(answerKey);
+            if (cleanKey == null) {
+                ra.addFlashAttribute("errorMessage", "Đáp án chuẩn không hợp lệ. Vui lòng nhập từ 1 đến 100 đáp án A, B, C hoặc D cách nhau bởi dấu phẩy (VD: A,B,C,D,A).");
+                return "redirect:/teacher/homeworks";
+            }
+            qCount = cleanKey.split(",").length;
         }
+
+        String attachUrl = fileStorageService.store(attachmentFile, "homeworks");
 
         homeworkRepo.save(Homework.builder()
                 .teacher(teacher)
                 .schoolClass(cls)
-                .title(title.trim())
-                .description(description)
-                .submissionMode(submissionMode)
+                .title(cleanTitle)
+                .description(description != null ? description.trim() : null)
+                .submissionMode(mode)
                 .questionCount(qCount)
                 .answerKey(cleanKey)
                 .showAnswerToStudents(showAnswerToStudents)
                 .attachmentUrl(attachUrl)
                 .deadline(dl)
                 .build());
-        ra.addFlashAttribute("successMessage", "Đã giao bài tập mới.");
+        ra.addFlashAttribute("successMessage", "Đã giao bài tập mới \"" + cleanTitle + "\".");
         return "redirect:/teacher/homeworks";
     }
 
     @GetMapping("/homeworks/{id}")
     @Transactional(readOnly = true)
-    public String homeworkDetail(@PathVariable Long id, Model model) {
-        Homework hw = homeworkRepo.findById(id).orElseThrow();
+    public String homeworkDetail(@PathVariable Long id, HttpSession session, Model model, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Homework hw = homeworkRepo.findById(id).orElse(null);
+        if (hw == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy bài tập.");
+            return "redirect:/teacher/homeworks";
+        }
+        if (!canManageHomework(teacher, hw)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền xem hoặc quản lý bài tập của giáo viên khác.");
+            return "redirect:/teacher/homeworks";
+        }
         List<HomeworkSubmission> submissions = submissionRepo.findByHomeworkOrderBySubmitTimeDesc(hw);
         model.addAttribute("homework", hw);
         model.addAttribute("submissions", submissions);
+        model.addAttribute("classes", classRepo.findByTeacherOrderByCreatedAtDesc(teacher));
         return "teacher/homework-detail";
     }
 
+    @PostMapping("/homeworks/{id}/update")
+    @Transactional
+    public String updateHomework(@PathVariable Long id,
+                                 @RequestParam(required = false) String title,
+                                 @RequestParam(required = false) String description,
+                                 @RequestParam(required = false) Long classId,
+                                 @RequestParam(required = false) String deadline,
+                                 @RequestParam(required = false) String submissionMode,
+                                 @RequestParam(required = false) String answerKey,
+                                 @RequestParam(defaultValue = "false") boolean showAnswerToStudents,
+                                 @RequestParam(required = false) MultipartFile attachmentFile,
+                                 HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Homework hw = homeworkRepo.findById(id).orElse(null);
+        if (hw == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy bài tập.");
+            return "redirect:/teacher/homeworks";
+        }
+        if (!canManageHomework(teacher, hw)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền chỉnh sửa bài tập của giáo viên khác.");
+            return "redirect:/teacher/homeworks";
+        }
+        if (title == null || title.trim().isEmpty()) {
+            ra.addFlashAttribute("errorMessage", "Tiêu đề bài tập không được để trống.");
+            return "redirect:/teacher/homeworks/" + id;
+        }
+        String cleanTitle = title.trim();
+        if (cleanTitle.length() > 255) {
+            ra.addFlashAttribute("errorMessage", "Tiêu đề bài tập không được vượt quá 255 ký tự.");
+            return "redirect:/teacher/homeworks/" + id;
+        }
+
+        SchoolClass cls = null;
+        if (classId != null) {
+            cls = classRepo.findById(classId).orElse(null);
+            if (cls == null || !canManageClass(teacher, cls)) {
+                ra.addFlashAttribute("errorMessage", "Bạn chỉ được gán bài tập cho lớp học thuộc quyền phụ trách của mình.");
+                return "redirect:/teacher/homeworks/" + id;
+            }
+        }
+
+        if (deadline != null && !deadline.isBlank()) {
+            try {
+                hw.setDeadline(LocalDateTime.parse(deadline.trim()));
+            } catch (DateTimeParseException ex) {
+                ra.addFlashAttribute("errorMessage", "Định dạng hạn nộp không hợp lệ.");
+                return "redirect:/teacher/homeworks/" + id;
+            }
+        }
+
+        boolean hasSubmissions = submissionRepo.countByHomework(hw) > 0;
+        if (hasSubmissions) {
+            if (submissionMode != null && !submissionMode.trim().equalsIgnoreCase(hw.getSubmissionMode())) {
+                ra.addFlashAttribute("errorMessage", "Bài tập đã có học sinh nộp bài nên không thể thay đổi hình thức nộp để bảo toàn kết quả.");
+                return "redirect:/teacher/homeworks/" + id;
+            }
+            if ("answers".equalsIgnoreCase(hw.getSubmissionMode()) && answerKey != null && !answerKey.isBlank()) {
+                String normalized = normalizeAndValidateAnswerKey(answerKey);
+                if (normalized == null || !normalized.equalsIgnoreCase(hw.getAnswerKey())) {
+                    ra.addFlashAttribute("errorMessage", "Bài tập đã có học sinh nộp bài nên không thể thay đổi đáp án chuẩn để tránh sai lệch điểm số.");
+                    return "redirect:/teacher/homeworks/" + id;
+                }
+            }
+        } else {
+            String mode = (submissionMode != null && !submissionMode.isBlank())
+                    ? submissionMode.trim().toLowerCase()
+                    : hw.getSubmissionMode();
+            if (!"file".equals(mode) && !"answers".equals(mode)) {
+                ra.addFlashAttribute("errorMessage", "Hình thức nộp bài không hợp lệ.");
+                return "redirect:/teacher/homeworks/" + id;
+            }
+            if ("answers".equals(mode)) {
+                String cleanKey = normalizeAndValidateAnswerKey(answerKey);
+                if (cleanKey == null) {
+                    ra.addFlashAttribute("errorMessage", "Đáp án chuẩn không hợp lệ. Vui lòng nhập từ 1 đến 100 đáp án A, B, C hoặc D cách nhau bởi dấu phẩy.");
+                    return "redirect:/teacher/homeworks/" + id;
+                }
+                hw.setSubmissionMode("answers");
+                hw.setAnswerKey(cleanKey);
+                hw.setQuestionCount(cleanKey.split(",").length);
+            } else {
+                hw.setSubmissionMode("file");
+                hw.setAnswerKey(null);
+                hw.setQuestionCount(null);
+            }
+        }
+
+        String attachUrl = fileStorageService.store(attachmentFile, "homeworks");
+        if (attachUrl != null) {
+            hw.setAttachmentUrl(attachUrl);
+        }
+
+        hw.setTitle(cleanTitle);
+        hw.setDescription(description != null ? description.trim() : null);
+        hw.setSchoolClass(cls);
+        hw.setShowAnswerToStudents(showAnswerToStudents);
+        homeworkRepo.save(hw);
+
+        ra.addFlashAttribute("successMessage", "Đã cập nhật bài tập \"" + hw.getTitle() + "\".");
+        return "redirect:/teacher/homeworks/" + id;
+    }
+
     @PostMapping("/submissions/{subId}/grade")
+    @Transactional
     public String gradeSubmission(@PathVariable Long subId,
-                                  @RequestParam Double score,
+                                  @RequestParam(required = false) Double score,
                                   @RequestParam(required = false) String feedback,
-                                  RedirectAttributes ra) {
-        HomeworkSubmission sub = submissionRepo.findById(subId).orElseThrow();
-        sub.setScore(score);
-        sub.setTeacherFeedback(feedback);
+                                  HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        HomeworkSubmission sub = submissionRepo.findById(subId).orElse(null);
+        if (sub == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy bài nộp.");
+            return "redirect:/teacher/homeworks";
+        }
+        Homework hw = sub.getHomework();
+        if (!canManageHomework(teacher, hw)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền chấm điểm bài nộp thuộc bài tập của giáo viên khác.");
+            return "redirect:/teacher/homeworks";
+        }
+        if (score == null || Double.isNaN(score) || Double.isInfinite(score) || score < 0.0 || score > 10.0) {
+            ra.addFlashAttribute("errorMessage", "Điểm số không hợp lệ. Vui lòng nhập điểm từ 0 đến 10.");
+            return "redirect:/teacher/homeworks/" + hw.getId();
+        }
+        double cleanScore = Math.round(score * 100.0) / 100.0;
+        sub.setScore(cleanScore);
+        sub.setTeacherFeedback(feedback != null ? feedback.trim() : null);
         submissionRepo.save(sub);
-        ra.addFlashAttribute("successMessage", "Đã lưu điểm cho học sinh " + sub.getStudent().getFullName() + ".");
-        return "redirect:/teacher/homeworks/" + sub.getHomework().getId();
+        ra.addFlashAttribute("successMessage", "Đã lưu điểm " + cleanScore + "/10 cho học sinh " + sub.getStudent().getFullName() + ".");
+        return "redirect:/teacher/homeworks/" + hw.getId();
     }
 
     @PostMapping("/homeworks/{id}/delete")
-    public String deleteHomework(@PathVariable Long id, RedirectAttributes ra) {
-        homeworkRepo.deleteById(id);
-        ra.addFlashAttribute("warningMessage", "Đã xóa bài tập.");
+    @Transactional
+    public String deleteHomework(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        User teacher = currentUser(session);
+        Homework hw = homeworkRepo.findById(id).orElse(null);
+        if (hw == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy bài tập.");
+            return "redirect:/teacher/homeworks";
+        }
+        if (!canManageHomework(teacher, hw)) {
+            ra.addFlashAttribute("errorMessage", "Bạn không có quyền xóa bài tập của giáo viên khác.");
+            return "redirect:/teacher/homeworks";
+        }
+        long subCount = submissionRepo.countByHomework(hw);
+        if (subCount > 0) {
+            ra.addFlashAttribute("warningMessage",
+                    "Không thể xóa bài tập \"" + hw.getTitle() + "\" vì đã có " + subCount
+                            + " bài nộp của học sinh. Vui lòng giữ lại hoặc chỉnh sửa để bảo toàn kết quả.");
+            return "redirect:/teacher/homeworks";
+        }
+        String title = hw.getTitle();
+        homeworkRepo.delete(hw);
+        ra.addFlashAttribute("warningMessage", "Đã xóa bài tập \"" + title + "\".");
         return "redirect:/teacher/homeworks";
     }
 

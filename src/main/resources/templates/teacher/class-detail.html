@@ -25,12 +25,12 @@
                 <form th:action="@{/teacher/classes/{id}/update(id=${schoolClass.id})}" method="post"
                       class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                     <div class="sm:col-span-6">
-                        <label class="form-label">Tên lớp</label>
-                        <input name="className" type="text" required th:value="${schoolClass.className}" class="form-input">
+                        <label class="form-label">Tên lớp <span class="text-rose-500">*</span></label>
+                        <input name="className" type="text" required minlength="2" maxlength="80" th:value="${schoolClass.className}" class="form-input">
                     </div>
                     <div class="sm:col-span-4">
                         <label class="form-label">Niên khóa</label>
-                        <input name="academicYear" type="text" th:value="${schoolClass.academicYear}" class="form-input">
+                        <input name="academicYear" type="text" maxlength="30" th:value="${schoolClass.academicYear}" class="form-input">
                     </div>
                     <button type="submit" class="btn btn-primary sm:col-span-2">Cập nhật</button>
                 </form>

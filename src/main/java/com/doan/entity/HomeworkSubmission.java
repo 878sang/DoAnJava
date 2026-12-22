@@ -42,4 +42,11 @@ public class HomeworkSubmission {
     protected void onCreate() {
         if (submitTime == null) submitTime = LocalDateTime.now();
     }
+
+    public boolean isLate() {
+        return submitTime != null
+                && homework != null
+                && homework.getDeadline() != null
+                && submitTime.isAfter(homework.getDeadline());
+    }
 }

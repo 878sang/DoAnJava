@@ -12,8 +12,85 @@
 
                 <div class="pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
                     <a th:href="@{/teacher/homeworks}" class="text-xs text-zinc-500 hover:underline">← Danh sách bài tập</a>
-                    <h1 class="text-lg font-semibold mt-0.5" th:text="${homework.title}">Bài tập</h1>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                        <h1 class="text-lg font-semibold" th:text="${homework.title}">Bài tập</h1>
+                        <span class="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[11px] font-medium"
+                              th:text="${homework.submissionMode == 'answers' ? 'Phiếu trắc nghiệm (' + homework.questionCount + ' câu)' : 'Nộp tệp / Tự luận'}">File</span>
+                        <span th:if="${homework.overdue}" class="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-[11px] font-medium">Đã quá hạn</span>
+                    </div>
                     <p class="text-xs text-zinc-500 mt-1" th:text="${homework.description}"></p>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-zinc-400 mt-2">
+                        <span th:text="'Lớp: ' + (${homework.schoolClass != null ? homework.schoolClass.className : 'Chung'})"></span>
+                        <span th:if="${homework.deadline != null}" class="tabular-nums"
+                              th:text="'• Hạn nộp: ' + ${#temporals.format(homework.deadline, 'dd/MM/yyyy HH:mm')}"></span>
+                        <span th:if="${homework.submissionMode == 'answers' and homework.answerKey != null}" class="font-mono text-zinc-600 dark:text-zinc-300"
+                              th:text="'• Đáp án chuẩn: ' + ${homework.answerKey}"></span>
+                    </div>
+                </div>
+
+                <!-- Chỉnh sửa thông tin bài tập -->
+                <div id="edit-homework" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-semibold">Chỉnh sửa thông tin bài tập</h2>
+                        <span th:if="${!#lists.isEmpty(submissions)}" class="text-[11px] text-amber-600 font-medium">
+                            Đã có <span th:text="${submissions.size()}">0</span> bài nộp (khóa hình thức &amp; đáp án chuẩn)
+                        </span>
+                    </div>
+                    <form th:action="@{/teacher/homeworks/{id}/update(id=${homework.id})}" method="post" enctype="multipart/form-data" class="space-y-3 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-6">
+                                <label class="form-label">Tiêu đề <span class="text-rose-500">*</span></label>
+                                <input name="title" type="text" required maxlength="255" th:value="${homework.title}" class="form-input">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="form-label">Lớp học</label>
+                                <select name="classId" class="form-input">
+                                    <option value="" th:selected="${homework.schoolClass == null}">Tất cả (Chung)</option>
+                                    <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"
+                                            th:selected="${homework.schoolClass != null and homework.schoolClass.id == cls.id}"></option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="form-label">Hạn nộp</label>
+                                <input name="deadline" type="datetime-local"
+                                       th:value="${homework.deadline != null ? #temporals.format(homework.deadline, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                                       class="form-input">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-4">
+                                <label class="form-label">Hình thức nộp</label>
+                                <select id="edit-hw-mode" name="submissionMode" th:disabled="${!#lists.isEmpty(submissions)}"
+                                        onchange="document.getElementById('edit-hw-key-wrap').classList.toggle('hidden', this.value !== 'answers')"
+                                        class="form-input disabled:opacity-60">
+                                    <option value="file" th:selected="${homework.submissionMode != 'answers'}">Nộp tệp / Tự luận</option>
+                                    <option value="answers" th:selected="${homework.submissionMode == 'answers'}">Phiếu trắc nghiệm tự chấm</option>
+                                </select>
+                            </div>
+                            <div id="edit-hw-key-wrap" class="sm:col-span-8" th:classappend="${homework.submissionMode != 'answers'} ? ' hidden' : ''">
+                                <label class="form-label">Đáp án chuẩn (VD: <code>A,B,C,D,A</code>)</label>
+                                <input name="answerKey" type="text" th:value="${homework.answerKey}" th:disabled="${!#lists.isEmpty(submissions)}"
+                                       placeholder="A,B,C,D,A" class="form-input font-mono uppercase disabled:opacity-60">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="form-label">Mô tả yêu cầu</label>
+                            <textarea name="description" rows="2" class="form-input" th:text="${homework.description}"></textarea>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" name="showAnswerToStudents" value="true" th:checked="${homework.showAnswerToStudents}">
+                                    <span>Hiển thị đáp án chuẩn cho học sinh sau khi nộp</span>
+                                </label>
+                                <input name="attachmentFile" type="file" class="text-xs text-zinc-500">
+                            </div>
+                            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                        </div>
+                    </form>
                 </div>
 
                 <div th:if="${#lists.isEmpty(submissions)}" class="py-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-400">
@@ -21,18 +98,27 @@
                 </div>
 
                 <div class="space-y-4" th:if="${!#lists.isEmpty(submissions)}">
+                    <h2 class="text-sm font-semibold" th:text="'Danh sách bài nộp (' + ${submissions.size()} + ')'">Bài nộp</h2>
                     <div th:each="sub : ${submissions}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-3 text-xs">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <p class="font-semibold text-sm" th:text="${sub.student.fullName}">Học sinh</p>
-                                <p class="text-zinc-400 tabular-nums" th:text="'Nộp lúc: ' + ${#temporals.format(sub.submitTime, 'dd/MM/yyyy HH:mm')}"></p>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-semibold text-sm" th:text="${sub.student.fullName}">Học sinh</p>
+                                    <span th:if="${sub.late}" class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-medium">Nộp muộn</span>
+                                    <span th:unless="${sub.late}" class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">Đúng hạn</span>
+                                </div>
+                                <p class="text-zinc-400 tabular-nums mt-0.5" th:text="'Nộp lúc: ' + ${#temporals.format(sub.submitTime, 'dd/MM/yyyy HH:mm')}"></p>
                             </div>
-                            <a th:if="${sub.fileUrl != null}" th:href="@{${sub.fileUrl}}" target="_blank" class="btn btn-secondary text-xs">Tải tệp bài làm</a>
+                            <div class="flex items-center gap-2">
+                                <span th:if="${sub.score != null}" class="font-semibold text-emerald-600 text-sm" th:text="${sub.score} + '/10'"></span>
+                                <span th:if="${sub.score == null}" class="text-amber-600 font-medium">Chờ chấm</span>
+                                <a th:if="${sub.fileUrl != null}" th:href="@{${sub.fileUrl}}" target="_blank" class="btn btn-secondary text-xs">Tải tệp bài làm</a>
+                            </div>
                         </div>
                         <p th:if="${sub.content != null}" class="p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300" th:text="${sub.content}"></p>
 
                         <form th:action="@{/teacher/submissions/{id}/grade(id=${sub.id})}" method="post" class="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                            <input name="score" type="number" step="0.25" min="0" max="10" required th:value="${sub.score}" placeholder="Điểm (0-10)" class="form-input w-28">
+                            <input name="score" type="number" step="0.01" min="0" max="10" required th:value="${sub.score}" placeholder="Điểm (0-10)" class="form-input w-28">
                             <input name="feedback" type="text" th:value="${sub.teacherFeedback}" placeholder="Nhận xét của giáo viên..." class="form-input flex-1">
                             <button type="submit" class="btn btn-primary">Lưu điểm</button>
                         </form>
