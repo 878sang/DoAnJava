@@ -48,6 +48,24 @@ public class TeacherController {
         return userRepo.findById(id).orElseThrow();
     }
 
+    private Course ownedCourse(Long courseId, HttpSession session) {
+        Course course = courseRepo.findById(courseId).orElseThrow();
+        User teacher = currentUser(session);
+        if (teacher.getRole() != User.Role.ADMIN && !course.getTeacher().getId().equals(teacher.getId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền quản lý khóa học này.");
+        }
+        return course;
+    }
+
+    private CourseLesson ownedLesson(Long lessonId, Long courseId, HttpSession session) {
+        Course course = ownedCourse(courseId, session);
+        CourseLesson lesson = lessonRepo.findById(lessonId).orElseThrow();
+        if (!lesson.getCourse().getId().equals(course.getId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Bài học không thuộc khóa học này.");
+        }
+        return lesson;
     private boolean canManageClass(User user, SchoolClass cls) {
         return user.getRole() == User.Role.ADMIN
                 || (cls.getTeacher() != null && cls.getTeacher().getId().equals(user.getId()));
@@ -324,7 +342,7 @@ public class TeacherController {
     @Transactional(readOnly = true)
     public String courseDetail(@PathVariable Long id, HttpSession session, Model model) {
         User teacher = currentUser(session);
-        Course course = courseRepo.findById(id).orElseThrow();
+        Course course = ownedCourse(id, session);
         List<CourseLesson> allLessons = lessonRepo.findByCourseOrderByPositionAsc(course);
 
         Map<Long, List<VideoInteraction>> interactionsByLesson = new HashMap<>();
@@ -365,8 +383,8 @@ public class TeacherController {
                                @RequestParam(required = false) String subjectName,
                                @RequestParam(required = false) String description,
                                @RequestParam(defaultValue = "PUBLISHED") String status,
-                               RedirectAttributes ra) {
-        Course course = courseRepo.findById(id).orElseThrow();
+                               HttpSession session, RedirectAttributes ra) {
+        Course course = ownedCourse(id, session);
         course.setTitle(title.trim());
         course.setSubjectName(subjectName);
         course.setDescription(description);
@@ -377,8 +395,9 @@ public class TeacherController {
     }
 
     @PostMapping("/courses/{id}/chapters")
-    public String addChapter(@PathVariable Long id, @RequestParam String title, RedirectAttributes ra) {
-        Course course = courseRepo.findById(id).orElseThrow();
+    public String addChapter(@PathVariable Long id, @RequestParam String title,
+                             HttpSession session, RedirectAttributes ra) {
+        Course course = ownedCourse(id, session);
         int nextPos = course.getChapters().size() + 1;
         chapterRepo.save(CourseChapter.builder().course(course).title(title.trim()).position(nextPos).build());
         ra.addFlashAttribute("successMessage", "Đã thêm chương \"" + title + "\".");
@@ -386,8 +405,13 @@ public class TeacherController {
     }
 
     @PostMapping("/courses/{cid}/chapters/{chid}/delete")
-    public String deleteChapter(@PathVariable Long cid, @PathVariable Long chid, RedirectAttributes ra) {
-        chapterRepo.deleteById(chid);
+    public String deleteChapter(@PathVariable Long cid, @PathVariable Long chid,
+                                HttpSession session, RedirectAttributes ra) {
+        ownedCourse(cid, session);
+        CourseChapter chapter = chapterRepo.findById(chid).orElseThrow();
+        if (!chapter.getCourse().getId().equals(cid)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "Chương không thuộc khóa học này.");
+        chapterRepo.delete(chapter);
         ra.addFlashAttribute("warningMessage", "Đã xóa chương.");
         return "redirect:/teacher/courses/" + cid;
     }
@@ -402,9 +426,11 @@ public class TeacherController {
                             @RequestParam(required = false) MultipartFile videoFile,
                             @RequestParam(defaultValue = "600") int durationSeconds,
                             @RequestParam(defaultValue = "false") boolean preventSkip,
-                            RedirectAttributes ra) {
-        Course course = courseRepo.findById(courseId).orElseThrow();
+                            HttpSession session, RedirectAttributes ra) {
+        Course course = ownedCourse(courseId, session);
         CourseChapter chapter = chapterRepo.findById(chapterId).orElseThrow();
+        if (!chapter.getCourse().getId().equals(courseId)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "Chương không thuộc khóa học này.");
         int nextPos = chapter.getLessons().size() + 1;
 
         String finalUrl = videoUrl;
@@ -430,7 +456,9 @@ public class TeacherController {
     }
 
     @PostMapping("/courses/{cid}/lessons/{lid}/delete")
-    public String deleteLesson(@PathVariable Long cid, @PathVariable Long lid, RedirectAttributes ra) {
+    public String deleteLesson(@PathVariable Long cid, @PathVariable Long lid,
+                               HttpSession session, RedirectAttributes ra) {
+        ownedLesson(lid, cid, session);
         lessonRepo.deleteById(lid);
         ra.addFlashAttribute("warningMessage", "Đã xóa bài giảng.");
         return "redirect:/teacher/courses/" + cid;
@@ -444,8 +472,12 @@ public class TeacherController {
                                  @RequestParam String optionsText,
                                  @RequestParam String correctAnswer,
                                  @RequestParam(required = false) String explanation,
-                                 RedirectAttributes ra) {
-        CourseLesson lesson = lessonRepo.findById(lessonId).orElseThrow();
+                                 HttpSession session, RedirectAttributes ra) {
+        CourseLesson lesson = ownedLesson(lessonId, courseId, session);
+        if (timestampSeconds < 0 || timestampSeconds > lesson.getDurationSeconds()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Mốc thời gian không hợp lệ.");
+        }
         interactionRepo.save(VideoInteraction.builder()
                 .lesson(lesson)
                 .timestampSeconds(timestampSeconds)
@@ -459,17 +491,24 @@ public class TeacherController {
     }
 
     @PostMapping("/courses/{cid}/interactions/{iid}/delete")
-    public String deleteInteraction(@PathVariable Long cid, @PathVariable Long iid, RedirectAttributes ra) {
-        interactionRepo.deleteById(iid);
+    public String deleteInteraction(@PathVariable Long cid, @PathVariable Long iid,
+                                    HttpSession session, RedirectAttributes ra) {
+        ownedCourse(cid, session);
+        VideoInteraction interaction = interactionRepo.findById(iid).orElseThrow();
+        if (!interaction.getLesson().getCourse().getId().equals(cid)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "Câu hỏi không thuộc khóa học này.");
+        interactionRepo.delete(interaction);
         ra.addFlashAttribute("infoMessage", "Đã xóa câu hỏi tương tác.");
         return "redirect:/teacher/courses/" + cid;
     }
 
     @PostMapping("/courses/{cid}/lessons/{lid}/attach-exam")
     public String attachExamToLesson(@PathVariable Long cid, @PathVariable Long lid,
-                                     @RequestParam Long examId, RedirectAttributes ra) {
-        CourseLesson lesson = lessonRepo.findById(lid).orElseThrow();
+                                     @RequestParam Long examId, HttpSession session, RedirectAttributes ra) {
+        CourseLesson lesson = ownedLesson(lid, cid, session);
         Exam exam = examRepo.findById(examId).orElseThrow();
+        if (!exam.getTeacher().getId().equals(currentUser(session).getId())) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền gắn đề thi này.");
         exam.setCourse(lesson.getCourse());
         exam.setLesson(lesson);
         examRepo.save(exam);
@@ -479,9 +518,11 @@ public class TeacherController {
 
     @PostMapping("/courses/{cid}/lessons/{lid}/attach-doc")
     public String attachDocToLesson(@PathVariable Long cid, @PathVariable Long lid,
-                                    @RequestParam Long docId, RedirectAttributes ra) {
-        CourseLesson lesson = lessonRepo.findById(lid).orElseThrow();
+                                    @RequestParam Long docId, HttpSession session, RedirectAttributes ra) {
+        CourseLesson lesson = ownedLesson(lid, cid, session);
         Document doc = docRepo.findById(docId).orElseThrow();
+        if (!doc.getTeacher().getId().equals(currentUser(session).getId())) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền gắn tài liệu này.");
         doc.setCourse(lesson.getCourse());
         doc.setLesson(lesson);
         docRepo.save(doc);
@@ -490,23 +531,30 @@ public class TeacherController {
     }
 
     @PostMapping("/courses/{cid}/discussions/{did}/pin")
-    public String togglePinDiscussion(@PathVariable Long cid, @PathVariable Long did) {
+    public String togglePinDiscussion(@PathVariable Long cid, @PathVariable Long did, HttpSession session) {
+        ownedCourse(cid, session);
         LessonDiscussion d = discussionRepo.findById(did).orElseThrow();
+        if (!d.getCourse().getId().equals(cid)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "Thảo luận không thuộc khóa học này.");
         d.setPinned(!d.isPinned());
         discussionRepo.save(d);
         return "redirect:/teacher/courses/" + cid;
     }
 
     @PostMapping("/courses/{cid}/discussions/{did}/resolve")
-    public String toggleResolveDiscussion(@PathVariable Long cid, @PathVariable Long did) {
+    public String toggleResolveDiscussion(@PathVariable Long cid, @PathVariable Long did, HttpSession session) {
+        ownedCourse(cid, session);
         LessonDiscussion d = discussionRepo.findById(did).orElseThrow();
+        if (!d.getCourse().getId().equals(cid)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "Thảo luận không thuộc khóa học này.");
         d.setResolved(!d.isResolved());
         discussionRepo.save(d);
         return "redirect:/teacher/courses/" + cid;
     }
 
     @PostMapping("/courses/{id}/delete")
-    public String deleteCourse(@PathVariable Long id, RedirectAttributes ra) {
+    public String deleteCourse(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        ownedCourse(id, session);
         courseRepo.deleteById(id);
         ra.addFlashAttribute("warningMessage", "Đã xóa khóa học.");
         return "redirect:/teacher/courses";

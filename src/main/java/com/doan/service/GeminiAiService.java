@@ -3,6 +3,7 @@ package com.doan.service;
 import com.doan.entity.CourseLesson;
 import com.doan.entity.Document;
 import com.doan.entity.SiteSetting;
+import com.doan.entity.User;
 import com.doan.repository.CourseLessonRepository;
 import com.doan.repository.DocumentRepository;
 import com.doan.repository.SiteSettingRepository;
@@ -28,11 +29,13 @@ public class GeminiAiService {
     private final CourseLessonRepository lessonRepo;
     private final DocumentRepository docRepo;
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    private HttpClient httpClient() {
+        return HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
+    }
 
-    public String ask(String userMessage, Long lessonId, Long documentId) {
+    public String ask(String userMessage, Long lessonId, Long documentId, User user) {
         if (userMessage == null || userMessage.isBlank()) {
             return "Bạn hãy nhập câu hỏi cần giải đáp nhé!";
         }
@@ -56,9 +59,11 @@ public class GeminiAiService {
 
         if (documentId != null) {
             doc = docRepo.findById(documentId).orElse(null);
-            if (doc != null) {
+            if (doc != null && canAccessDocument(user, doc)) {
                 context.append("Tài liệu đang xem: ").append(doc.getTitle())
                         .append(" (Định dạng: ").append(doc.getFileType()).append(")\n");
+            } else {
+                doc = null;
             }
         }
 
@@ -86,7 +91,7 @@ public class GeminiAiService {
                         .POST(HttpRequest.BodyPublishers.ofString(payload))
                         .build();
 
-                HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> res = httpClient().send(req, HttpResponse.BodyHandlers.ofString());
                 if (res.statusCode() == 200) {
                     String extracted = extractFirstTextField(res.body());
                     if (extracted != null && !extracted.isBlank()) {
@@ -99,6 +104,14 @@ public class GeminiAiService {
         }
 
         return buildLocalContextualReply(userMessage, lesson, doc);
+    }
+
+    private boolean canAccessDocument(User user, Document doc) {
+        if (user.getRole() == User.Role.ADMIN || user.getRole() == User.Role.TEACHER) return true;
+        if (doc.isPublic()) return true;
+        return doc.getSchoolClass() != null
+                && doc.getSchoolClass().getStudents().stream()
+                .anyMatch(student -> student.getId().equals(user.getId()));
     }
 
     private String buildLocalContextualReply(String msg, CourseLesson lesson, Document doc) {

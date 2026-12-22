@@ -100,8 +100,10 @@ public class StudentController {
         User student = currentUser(session);
         Course course = courseRepo.findById(id).orElseThrow();
 
-        if (!enrollmentRepo.existsByCourseAndStudent(course, student) && student.getRole() == User.Role.STUDENT) {
-            enrollmentRepo.save(CourseEnrollment.builder().course(course).student(student).build());
+        if (student.getRole() == User.Role.STUDENT
+                && !enrollmentRepo.existsByCourseAndStudent(course, student)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn chưa ghi danh khóa học này.");
         }
 
         List<CourseLesson> allLessons = lessonRepo.findByCourseOrderByPositionAsc(course);
@@ -113,10 +115,16 @@ public class StudentController {
             activeLesson = allLessons.get(0);
         }
 
-        Set<Long> completedLessonIds = progressRepo.findByStudentAndCourse(student, course).stream()
+        List<LessonProgress> courseProgress = progressRepo.findByStudentAndCourse(student, course);
+        Set<Long> completedLessonIds = courseProgress.stream()
                 .filter(LessonProgress::isCompleted)
                 .map(p -> p.getLesson().getId())
                 .collect(Collectors.toSet());
+        Long activeLessonId = activeLesson == null ? null : activeLesson.getId();
+        int activePosition = activeLessonId == null ? 0 : courseProgress.stream()
+                .filter(p -> p.getLesson().getId().equals(activeLessonId))
+                .mapToInt(LessonProgress::getLastPositionSeconds)
+                .findFirst().orElse(0);
 
         List<VideoInteraction> interactions = activeLesson != null
                 ? interactionRepo.findByLessonOrderByTimestampSecondsAsc(activeLesson)
@@ -137,6 +145,7 @@ public class StudentController {
         model.addAttribute("course", course);
         model.addAttribute("activeLesson", activeLesson);
         model.addAttribute("completedLessonIds", completedLessonIds);
+        model.addAttribute("activePosition", activePosition);
         model.addAttribute("interactions", interactions);
         model.addAttribute("discussions", discussions);
         model.addAttribute("lessonDocs", lessonDocs);
@@ -235,8 +244,14 @@ public class StudentController {
     @Transactional
     public String submitExam(@PathVariable Long attemptId,
                              HttpServletRequest request,
+                             HttpSession session,
                              RedirectAttributes ra) {
+        User student = currentUser(session);
         ExamAttempt attempt = attemptRepo.findById(attemptId).orElseThrow();
+        if (!attempt.getStudent().getId().equals(student.getId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền nộp lượt thi này.");
+        }
         if (attempt.getStatus() != ExamAttempt.Status.DOING) {
             return "redirect:/student/attempts/" + attemptId + "/result";
         }
@@ -297,8 +312,13 @@ public class StudentController {
 
     @GetMapping("/attempts/{attemptId}/result")
     @Transactional(readOnly = true)
-    public String examResult(@PathVariable Long attemptId, Model model) {
+    public String examResult(@PathVariable Long attemptId, HttpSession session, Model model) {
+        User student = currentUser(session);
         ExamAttempt attempt = attemptRepo.findById(attemptId).orElseThrow();
+        if (!attempt.getStudent().getId().equals(student.getId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền xem kết quả này.");
+        }
         model.addAttribute("attempt", attempt);
         model.addAttribute("exam", attempt.getExam());
         return "student/exam-result";
