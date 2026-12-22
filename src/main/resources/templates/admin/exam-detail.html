@@ -17,7 +17,7 @@
 
                 <div class="space-y-3">
                     <h2 class="text-sm font-semibold">Câu hỏi trong đề</h2>
-                    <div th:each="q, st : ${exam.questions}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs space-y-1.5">
+                    <div th:each="q, st : ${exam.questions}" class="p-4 surface-card text-xs space-y-1.5">
                         <p class="font-medium text-sm" th:text="'Câu ' + ${st.count} + ': ' + ${q.content}"></p>
                         <div th:each="opt : ${q.options}" class="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
                             <span th:if="${opt.correct}" class="text-emerald-600 font-bold">✓</span>
@@ -27,7 +27,7 @@
                     </div>
                 </div>
 
-                <div class="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
+                <div class="surface-card overflow-hidden">
                     <div class="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
                         <h2 class="text-sm font-semibold" th:text="'Thống kê lượt thi (' + ${attempts.size()} + ')'">Lượt thi</h2>
                     </div>

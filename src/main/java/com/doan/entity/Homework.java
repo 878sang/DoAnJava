@@ -23,6 +23,18 @@ public class Homework {
     @JoinColumn(name = "class_id")
     private SchoolClass schoolClass;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id")
+    private Course course;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "chapter_id")
+    private CourseChapter chapter;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lesson_id")
+    private CourseLesson lesson;
+
     @Column(nullable = false)
     private String title;
 

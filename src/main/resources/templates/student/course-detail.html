@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${course.title})}"></head>
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased flex flex-col">
+
+<th:block th:replace="~{fragments/student-nav :: studentNav('courses')}"></th:block>
+
+<main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+    <div>
+        <a th:href="@{/student/courses}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Quay lại danh sách khóa học</span>
+        </a>
+    </div>
+
+    <!-- HERO THÔNG TIN KHÓA HỌC & TIẾN ĐỘ (chuẩn CNPM_QLhoclieu/student/course-detail) -->
+    <section class="surface-card overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+            <!-- Ảnh bìa 16:9 bên trái -->
+            <div class="lg:col-span-5 relative min-h-[220px] bg-slate-100 dark:bg-zinc-900 border-b lg:border-b-0 lg:border-r border-[var(--border-color)]">
+                <img th:if="${course.coverImage != null and !course.coverImage.isBlank()}"
+                     th:src="@{${course.coverImage}}" th:alt="${course.title}"
+                     class="w-full h-full object-cover">
+                <img th:unless="${course.coverImage != null and !course.coverImage.isBlank()}"
+                     th:src="@{${(course.subjectName != null and (#strings.containsIgnoreCase(course.subjectName, 'dữ liệu') or #strings.containsIgnoreCase(course.subjectName, 'sql'))) ? '/images/course-db.svg' : ((course.subjectName != null and #strings.containsIgnoreCase(course.subjectName, 'java')) ? '/images/course-java.svg' : '/images/course-default.svg')}}"
+                     th:alt="${course.title}"
+                     class="w-full h-full object-cover">
+                <div class="absolute top-3 left-3 flex flex-wrap gap-2">
+                    <span class="badge bg-white/95 text-blue-700 shadow-xs"
+                          th:text="${course.subjectName != null ? course.subjectName : 'Khóa học'}">Môn học</span>
+                    <span th:if="${isEnrolled}" class="badge bg-emerald-600 text-white shadow-xs">Đã ghi danh</span>
+                </div>
+            </div>
+
+            <!-- Nội dung tổng quan & Hành động bên phải -->
+            <div class="lg:col-span-7 p-6 flex flex-col justify-between space-y-5">
+                <div class="space-y-3">
+                    <h1 class="text-2xl font-bold text-slate-900 dark:text-zinc-100 leading-snug" th:text="${course.title}">Tên khóa học</h1>
+                    <p class="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line"
+                       th:text="${course.description != null and !course.description.isBlank() ? course.description : 'Khóa học bao gồm hệ thống video bài giảng trực quan, câu hỏi tương tác theo mốc thời gian và tài liệu ôn luyện đi kèm.'}"></p>
+
+                    <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span class="inline-flex items-center gap-1.5">
+                            <i data-lucide="user-check" class="w-4 h-4 text-blue-600"></i>
+                            <span>Giảng viên: <strong class="text-slate-800 dark:text-zinc-200" th:text="${course.teacher.fullName}">GV</strong></span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 tabular-nums">
+                            <i data-lucide="layers" class="w-4 h-4 text-amber-500"></i>
+                            <span th:text="${course.chapters.size()} + ' chương • ' + ${totalLessons} + ' bài giảng'">0 bài</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 tabular-nums">
+                            <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i>
+                            <span th:text="${enrolledCount} + ' học viên tham gia'">0 học viên</span>
+                        </span>
+                        <span th:if="${courseViTotal > 0}" class="inline-flex items-center gap-1.5 tabular-nums">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-violet-600"></i>
+                            <span th:text="${courseViTotal} + ' câu hỏi tương tác video'">0 câu</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Khung Tiến độ & Điểm tương tác khi đã ghi danh -->
+                <div th:if="${isEnrolled}" class="space-y-4 pt-3 border-t border-[var(--border-subtle)]">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] space-y-2">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-700 dark:text-zinc-300">Tiến độ hoàn thành</span>
+                                <span class="font-bold text-blue-600 dark:text-blue-400 tabular-nums"
+                                      th:text="${completedCount} + '/' + ${totalLessons} + ' bài (' + ${courseProgressPercent} + '%)'">0%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all"
+                                     th:classappend="${courseProgressPercent >= 100 ? ' bg-emerald-500' : ' bg-blue-600'}"
+                                     th:style="'width:' + ${courseProgressPercent} + '%'"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-700 dark:text-zinc-300">Điểm tương tác Video</p>
+                                <p class="text-xs text-zinc-500 mt-0.5"
+                                   th:text="${courseViTotal > 0 ? ('Đúng ' + courseViCorrect + '/' + courseViTotal + ' câu (' + courseViAnswered + ' đã làm)') : 'Chưa có câu hỏi dừng video'}"></p>
+                            </div>
+                            <span th:if="${courseViTotal > 0}"
+                                  class="text-lg font-extrabold text-violet-600 dark:text-violet-400 tabular-nums"
+                                  th:text="${courseViScore10} + '/10'">0.0/10</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <a th:if="${resumeLessonId != null}"
+                           th:href="@{/student/courses/{id}/learn(id=${course.id}, lessonId=${resumeLessonId})}"
+                           class="btn btn-primary py-2.5 px-5 text-sm">
+                            <i data-lucide="play" class="w-4 h-4"></i>
+                            <span th:text="${completedCount == 0 ? 'Bắt đầu học ngay' : (courseProgressPercent >= 100 ? 'Ôn tập lại khóa học' : 'Tiếp tục bài đang học dở')}">Tiếp tục học</span>
+                        </a>
+                        <a th:if="${resumeLessonId == null}"
+                           th:href="@{/student/courses/{id}/learn(id=${course.id})}"
+                           class="btn btn-primary py-2.5 px-5 text-sm">
+                            <i data-lucide="play" class="w-4 h-4"></i>
+                            <span>Vào phòng học</span>
+                        </a>
+
+                        <form th:if="${session.currentUser != null and session.currentUser.role.name() == 'STUDENT'}"
+                              th:action="@{/student/courses/{id}/leave(id=${course.id})}"
+                              method="post"
+                              onsubmit="return confirm('Bạn có chắc muốn rời khỏi khóa học này? (Dữ liệu tiến độ đã học vẫn được bảo lưu nếu bạn ghi danh lại)')">
+                            <button type="submit" class="btn btn-secondary text-xs text-rose-600 dark:text-rose-400 py-2 px-3.5">
+                                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                                Rời khóa học
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Nút Ghi danh khi chưa tham gia -->
+                <div th:unless="${isEnrolled}" class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs text-zinc-500">Ghi danh miễn phí để mở khóa toàn bộ video bài giảng, tài liệu và trợ lý AI.</p>
+                    <form th:action="@{/student/courses/{id}/enroll(id=${course.id})}" method="post">
+                        <button type="submit" class="btn btn-primary py-2.5 px-6 text-sm">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            Tham gia khóa học ngay
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ĐỀ CƯƠNG CHƯƠNG TRÌNH HỌC (SYLLABUS ACCORDION) -->
+    <section class="space-y-3">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                <i data-lucide="list-tree" class="w-5 h-5 text-blue-600"></i>
+                <span>Đề cương chương trình học</span>
+            </h2>
+            <span class="text-xs text-zinc-500 tabular-nums"
+                  th:text="${course.chapters.size()} + ' chương • ' + ${totalLessons} + ' bài giảng'"></span>
+        </div>
+
+        <div th:if="${#lists.isEmpty(course.chapters)}" class="surface-card py-12 text-center text-sm text-zinc-500">
+            Giảng viên đang cập nhật nội dung chương trình học.
+        </div>
+
+        <div th:each="ch, chStat : ${course.chapters}" class="surface-card overflow-hidden">
+            <button type="button"
+                    onclick="this.nextElementSibling.classList.toggle('hidden')"
+                    class="w-full px-5 py-3.5 bg-[var(--bg-subtle)] border-b border-[var(--border-color)] flex items-center justify-between gap-3 text-left cursor-pointer">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <i data-lucide="folder-open" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                    <span class="font-bold text-sm text-slate-900 dark:text-zinc-100 truncate" th:text="${ch.title}">Chương 1</span>
+                </div>
+                <span class="badge badge-blue tabular-nums shrink-0" th:text="${ch.lessons.size()} + ' bài'">0 bài</span>
+            </button>
+
+            <div class="divide-y divide-[var(--border-subtle)]">
+                <div th:if="${#lists.isEmpty(ch.lessons)}" class="px-5 py-4 text-xs text-zinc-400 italic">
+                    Chưa có bài giảng trong chương này.
+                </div>
+
+                <div th:each="ls : ${ch.lessons}"
+                     th:with="done=${completedLessonIds.contains(ls.id)}, pct=${lessonPercentMap[ls.id]}, qCnt=${lessonInteractionCountMap[ls.id]}, attCnt=${lessonAttachmentCountMap[ls.id]}"
+                     class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--bg-hover)] transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span th:if="${done}"
+                              class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                        </span>
+                        <span th:unless="${done}"
+                              class="w-7 h-7 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
+                            <i th:attr="data-lucide=${ls.videoType.name() == 'NONE' ? 'file-text' : 'play'}" class="w-3.5 h-3.5"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <a th:if="${isEnrolled}"
+                               th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${ls.id})}"
+                               class="text-sm font-semibold text-slate-900 dark:text-zinc-100 hover:text-blue-600 dark:hover:text-blue-400 truncate block"
+                               th:text="${ls.title}">Bài giảng</a>
+                            <span th:unless="${isEnrolled}"
+                                  class="text-sm font-medium text-slate-800 dark:text-zinc-200 truncate block"
+                                  th:text="${ls.title}">Bài giảng</span>
+                            <div class="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-zinc-500">
+                                <span th:text="${ls.videoType.name() == 'NONE' ? 'Lý thuyết' : ('Video • ' + ls.formattedDuration)}">10:00</span>
+                                <span th:if="${qCnt > 0}" class="text-violet-600 dark:text-violet-400 font-medium"
+                                      th:text="'• ' + ${qCnt} + ' câu tương tác'"></span>
+                                <span th:if="${attCnt > 0}" class="text-emerald-600 dark:text-emerald-400 font-medium"
+                                      th:text="'• ' + ${attCnt} + ' học liệu/đề'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span th:if="${isEnrolled and pct > 0 and !done}"
+                              class="badge badge-blue tabular-nums" th:text="${pct} + '%'">50%</span>
+                        <span th:if="${done}" class="badge badge-emerald">Hoàn thành</span>
+                        <a th:if="${isEnrolled}"
+                           th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${ls.id})}"
+                           class="btn btn-secondary text-xs py-1.5 px-3">
+                            Vào học
+                        </a>
+                        <span th:unless="${isEnrolled}" class="text-zinc-400" title="Ghi danh để mở bài giảng">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div class="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+</div>
+
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

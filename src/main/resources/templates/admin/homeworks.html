@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Quản lý Bài tập')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('homeworks')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -9,27 +9,42 @@
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
             <div class="max-w-6xl mx-auto">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
-                <h1 class="text-lg font-semibold pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">Bài tập toàn hệ thống</h1>
-                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                <div class="pb-5 mb-6 border-b border-[var(--border-color)]">
+                    <h1 class="text-xl font-bold text-slate-900 dark:text-zinc-100">Bài tập toàn hệ thống</h1>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Giám sát toàn bộ bài tập tự luận và phiếu trắc nghiệm tự chấm.</p>
+                </div>
+                <div class="overflow-x-auto surface-card">
                     <table class="data-table w-full text-left border-collapse">
                         <thead>
                             <tr>
-                                <th class="py-2.5 px-3">Tiêu đề</th>
-                                <th class="py-2.5 px-3">Giáo viên</th>
-                                <th class="py-2.5 px-3">Hình thức</th>
-                                <th class="py-2.5 px-3 text-right">Bài đã nộp</th>
-                                <th class="py-2.5 px-3 text-right">Thao tác</th>
+                                <th>Tiêu đề bài tập</th>
+                                <th>Giáo viên</th>
+                                <th>Hình thức</th>
+                                <th class="text-right">Bài đã nộp</th>
+                                <th class="text-right">Thao tác</th>
                             </tr>
                         </thead>
-                        <tbody class="text-[13px]">
+                        <tbody class="text-sm">
                             <tr th:each="h : ${homeworks}">
-                                <td class="py-2.5 px-3 font-medium" th:text="${h.title}">Bài tập</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${h.teacher.fullName}">GV</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${h.submissionMode == 'answers' ? 'Phiếu trắc nghiệm' : 'Nộp tệp'}">File</td>
-                                <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${h.submissions.size()}">0</td>
-                                <td class="py-2.5 px-3 text-right">
+                                <td>
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                              th:classappend="${h.submissionMode == 'answers' ? ' bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-300' : ' bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300'}">
+                                            <i th:attr="data-lucide=${h.submissionMode == 'answers' ? 'list-checks' : 'file-up'}" class="w-4 h-4"></i>
+                                        </span>
+                                        <span class="font-semibold text-slate-900 dark:text-zinc-100" th:text="${h.title}">Bài tập</span>
+                                    </div>
+                                </td>
+                                <td class="text-zinc-600 dark:text-zinc-300" th:text="${h.teacher.fullName}">GV</td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${h.submissionMode == 'answers' ? ' badge-purple' : ' badge-blue'}"
+                                          th:text="${h.submissionMode == 'answers' ? 'Phiếu trắc nghiệm' : 'Nộp tệp'}">File</span>
+                                </td>
+                                <td class="text-right font-semibold tabular-nums" th:text="${h.submissions.size()} + ' bài'">0</td>
+                                <td class="text-right">
                                     <form th:action="@{/admin/homeworks/{id}/delete(id=${h.id})}" method="post" onsubmit="return confirm('Xóa bài tập này?')">
-                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
+                                        <button type="submit" class="btn btn-danger text-xs py-1.5 px-3">Xóa</button>
                                     </form>
                                 </td>
                             </tr>

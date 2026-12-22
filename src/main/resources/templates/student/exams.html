@@ -1,57 +1,99 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Kỳ thi & Ôn luyện')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
-<div class="flex h-screen w-screen overflow-hidden">
-    <th:block th:replace="~{fragments/sidebar :: sidebar('exams')}"></th:block>
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header th:replace="~{fragments/topbar :: topbar('Kỳ thi & Ôn luyện')}"></header>
-        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-6xl mx-auto">
-                <div th:replace="~{fragments/alerts :: alerts}"></div>
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased flex flex-col">
 
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">
-                    <div>
-                        <h1 class="text-lg font-semibold">Kỳ thi &amp; Đề ôn luyện</h1>
-                        <p class="text-xs text-zinc-500 mt-0.5">Chọn bài thi chính thức hoặc đề ôn luyện để làm bài trực tuyến.</p>
-                    </div>
-                    <div class="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200/60 dark:border-zinc-800">
-                        <a th:href="@{/student/exams}" class="filter-tab" th:classappend="${selectedType == 'ALL'} ? ' is-active' : ''">Tất cả</a>
-                        <a th:href="@{/student/exams(type='EXAM')}" class="filter-tab" th:classappend="${selectedType == 'EXAM'} ? ' is-active' : ''">Bài thi</a>
-                        <a th:href="@{/student/exams(type='PRACTICE')}" class="filter-tab" th:classappend="${selectedType == 'PRACTICE'} ? ' is-active' : ''">Ôn luyện</a>
-                    </div>
-                </div>
+<th:block th:replace="~{fragments/student-nav :: studentNav('exams')}"></th:block>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <div th:each="e : ${exams}"
-                         class="border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 flex flex-col justify-between bg-white dark:bg-[#111114]">
-                        <div>
-                            <div class="flex items-center justify-between text-xs mb-2">
-                                <span class="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-                                    <span class="w-1.5 h-1.5 rounded-full" th:classappend="${e.type.name() == 'EXAM'} ? ' bg-rose-500' : ' bg-emerald-500'"></span>
-                                    <span th:text="${e.type.name() == 'EXAM' ? 'Kiểm tra' : 'Ôn luyện'}">Kiểm tra</span>
-                                </span>
-                                <span th:if="${e.strict}" class="text-[11px] text-amber-600 font-medium">Chống chuyển tab</span>
-                            </div>
-                            <h2 class="font-semibold text-sm text-zinc-900 dark:text-zinc-100" th:text="${e.title}">Tên đề thi</h2>
-                            <div class="mt-3 space-y-1 text-xs text-zinc-500">
-                                <p>Thời gian: <span class="font-medium text-zinc-800 dark:text-zinc-200" th:text="${e.duration} + ' phút'">30 phút</span></p>
-                                <p>Số câu hỏi: <span class="font-medium text-zinc-800 dark:text-zinc-200" th:text="${e.questions.size()} + ' câu'">10 câu</span></p>
-                                <p>Số lượt đã làm: <span class="font-medium text-zinc-800 dark:text-zinc-200" th:text="${attemptCountMap[e.id]} + '/' + ${e.maxAttempts}">0/1</span></p>
-                            </div>
-                        </div>
+<main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                        <div class="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                            <a th:href="@{/student/exams/{id}/identify(id=${e.id})}" class="btn btn-primary w-full">Bắt đầu làm bài</a>
-                        </div>
-                    </div>
-                </div>
-
-                <footer th:replace="~{fragments/footer :: footer}"></footer>
-            </div>
-        </main>
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-[var(--border-color)]">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight">Kỳ thi &amp; Đề ôn luyện</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Chọn bài thi chính thức hoặc đề ôn luyện để làm bài trực tuyến.</p>
+        </div>
+        <div class="flex items-center gap-1 bg-[var(--bg-surface)] p-1 rounded-xl border border-[var(--border-color)] self-start">
+            <a th:href="@{/student/exams}" class="px-3.5 py-1.5 rounded-lg text-xs transition"
+               th:classappend="${selectedType == 'ALL' ? ' bg-blue-600 text-white font-semibold' : ' text-slate-600 dark:text-zinc-300 font-medium hover:bg-[var(--bg-hover)]'}">Tất cả</a>
+            <a th:href="@{/student/exams(type='EXAM')}" class="px-3.5 py-1.5 rounded-lg text-xs transition"
+               th:classappend="${selectedType == 'EXAM' ? ' bg-blue-600 text-white font-semibold' : ' text-slate-600 dark:text-zinc-300 font-medium hover:bg-[var(--bg-hover)]'}">Bài thi</a>
+            <a th:href="@{/student/exams(type='PRACTICE')}" class="px-3.5 py-1.5 rounded-lg text-xs transition"
+               th:classappend="${selectedType == 'PRACTICE' ? ' bg-blue-600 text-white font-semibold' : ' text-slate-600 dark:text-zinc-300 font-medium hover:bg-[var(--bg-hover)]'}">Ôn luyện</a>
+        </div>
     </div>
+
+    <div th:if="${#lists.isEmpty(exams)}" class="surface-card py-16 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="file-check-2" class="w-6 h-6"></i>
+        </div>
+        <p class="text-base font-semibold text-slate-900 dark:text-zinc-100">Chưa có đề thi nào</p>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Vui lòng quay lại sau khi giáo viên mở đề.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" th:if="${!#lists.isEmpty(exams)}">
+        <article th:each="e : ${exams}"
+                 class="surface-card overflow-hidden flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+            <div>
+                <!-- Ảnh bìa đề thi mặc định theo loại -->
+                <div class="relative h-36 w-full overflow-hidden border-b border-[var(--border-color)]">
+                    <img th:src="@{${e.type.name() == 'EXAM' ? '/images/exam-official.svg' : '/images/exam-practice.svg'}}"
+                         th:alt="${e.title}"
+                         class="w-full h-full object-cover transition duration-300 hover:scale-105">
+                    <div class="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2">
+                        <span class="badge bg-white/95 shadow-xs"
+                              th:classappend="${e.type.name() == 'EXAM' ? ' text-rose-700' : ' text-emerald-700'}"
+                              th:text="${e.type.name() == 'EXAM' ? 'Kiểm tra chính thức' : 'Đề ôn luyện'}">Kiểm tra</span>
+                        <span th:if="${e.strict}" class="badge bg-amber-100/95 text-amber-800 shadow-xs shrink-0">Giám sát tab</span>
+                    </div>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <h2 class="text-base font-semibold text-slate-900 dark:text-zinc-100 line-clamp-2 leading-snug min-h-[2.75rem]" th:text="${e.title}">Tên đề thi</h2>
+
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="p-2.5 rounded-xl bg-[var(--bg-subtle)]">
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Thời gian</p>
+                            <p class="text-sm font-bold text-slate-900 dark:text-zinc-100 tabular-nums mt-0.5" th:text="${e.duration} + 'p'">30p</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[var(--bg-subtle)]">
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Số câu</p>
+                            <p class="text-sm font-bold text-slate-900 dark:text-zinc-100 tabular-nums mt-0.5" th:text="${e.questions.size()}">10</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[var(--bg-subtle)]">
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Lượt làm</p>
+                            <p class="text-sm font-bold text-blue-600 dark:text-blue-400 tabular-nums mt-0.5" th:text="${attemptCountMap[e.id]} + '/' + ${e.maxAttempts}">0/1</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 pb-5 pt-3 border-t border-[var(--border-subtle)] space-y-2">
+                <a th:if="${attemptCountMap[e.id] < e.maxAttempts}"
+                   th:href="@{/student/exams/{id}/identify(id=${e.id})}"
+                   class="btn btn-primary w-full">
+                    <i data-lucide="play" class="w-4 h-4"></i>
+                    <span th:text="${attemptCountMap[e.id] > 0 ? 'Làm lại bài' : 'Bắt đầu làm bài'}">Bắt đầu làm bài</span>
+                </a>
+                <div th:if="${attemptCountMap[e.id] >= e.maxAttempts}"
+                     class="text-center text-xs font-medium text-zinc-500 dark:text-zinc-400 py-1.5 rounded-lg bg-[var(--bg-subtle)]">
+                    Đã sử dụng hết lượt làm bài
+                </div>
+                <a th:if="${latestAttemptMap.containsKey(e.id)}"
+                   th:href="@{/student/attempts/{id}/result(id=${latestAttemptMap[e.id].id})}"
+                   class="btn btn-secondary w-full text-sm">
+                    <i data-lucide="history" class="w-4 h-4"></i>
+                    <span>Xem lịch sử (<span class="tabular-nums font-semibold" th:text="${latestAttemptMap[e.id].totalScore} + '/' + ${latestAttemptMap[e.id].maxPossibleScore}">0/10</span>)</span>
+                </a>
+            </div>
+        </article>
+    </div>
+</main>
+
+<div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </div>
+
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

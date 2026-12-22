@@ -3,14 +3,21 @@
 <head th:replace="~{fragments/head :: head('Trung tâm Thông báo')}"></head>
 <body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
-    <th:block th:replace="~{fragments/sidebar :: sidebar('notifications')}"></th:block>
+    <th:block th:if="${currentUser == null or currentUser.role.name() != 'STUDENT'}">
+        <th:block th:replace="~{fragments/sidebar :: sidebar('notifications')}"></th:block>
+    </th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header th:replace="~{fragments/topbar :: topbar('Trung tâm Thông báo')}"></header>
+        <th:block th:if="${currentUser != null and currentUser.role.name() == 'STUDENT'}">
+            <th:block th:replace="~{fragments/student-nav :: studentNav('notifications')}"></th:block>
+        </th:block>
+        <th:block th:if="${currentUser == null or currentUser.role.name() != 'STUDENT'}">
+            <header th:replace="~{fragments/topbar :: topbar('Trung tâm Thông báo')}"></header>
+        </th:block>
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
             <div class="max-w-5xl mx-auto space-y-5">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-color)]">
                     <div>
                         <h1 class="text-lg font-semibold">Trung tâm Thông báo</h1>
                         <p class="text-xs text-zinc-500 mt-0.5">Theo dõi thông báo khóa học, lịch thi và tin nhắn từ giảng viên.</p>
@@ -53,7 +60,7 @@
                     Chưa có thông báo nào trong mục này.
                 </div>
 
-                <div class="divide-y divide-zinc-100 dark:divide-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-lg" th:if="${!#lists.isEmpty(notificationList)}">
+                <div class="divide-y divide-zinc-100 dark:divide-zinc-800 surface-card" th:if="${!#lists.isEmpty(notificationList)}">
                     <div th:each="n : ${notificationList}"
                          class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                          th:classappend="${!n.read and activeTab == 'inbox'} ? ' bg-zinc-50/80 dark:bg-zinc-900/40' : ''">
@@ -89,8 +96,8 @@
 </div>
 
 <!-- Modal Gửi thông báo (Admin / Giáo viên) -->
-<div th:if="${canSend}" id="modal-send-notif" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
+<div th:if="${canSend}" id="modal-send-notif" data-modal class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
             <h3 class="font-semibold text-sm">Gửi thông báo mới</h3>
             <button type="button" onclick="closeModal('modal-send-notif')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>

@@ -1,75 +1,126 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Kho học liệu')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
-<div class="flex h-screen w-screen overflow-hidden">
-    <th:block th:replace="~{fragments/sidebar :: sidebar('documents')}"></th:block>
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header th:replace="~{fragments/topbar :: topbar('Kho học liệu')}"></header>
-        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-6xl mx-auto">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-zinc-200/80 dark:border-zinc-800">
-                    <div>
-                        <h1 class="text-lg font-semibold">Kho học liệu</h1>
-                        <p class="text-xs text-zinc-500 mt-0.5">Tài liệu công khai và học liệu từ các lớp bạn đã tham gia.</p>
-                    </div>
-                    <form th:action="@{/student/documents}" method="get" class="flex flex-wrap items-center gap-2">
-                        <input name="q" th:value="${q}" type="text" placeholder="Tìm tên tài liệu..." class="form-input w-48">
-                        <select name="type" class="form-input w-32">
-                            <option value="ALL" th:selected="${selectedType == 'ALL'}">Tất cả</option>
-                            <option value="PDF" th:selected="${selectedType == 'PDF'}">PDF</option>
-                            <option value="WORD" th:selected="${selectedType == 'WORD'}">Word</option>
-                            <option value="EXCEL" th:selected="${selectedType == 'EXCEL'}">Excel</option>
-                            <option value="SLIDE" th:selected="${selectedType == 'SLIDE'}">Slide</option>
-                        </select>
-                        <select name="folderId" class="form-input w-40">
-                            <option value="">Mọi thư mục</option>
-                            <option th:each="f : ${folders}" th:value="${f.id}" th:text="${f.name}"
-                                    th:selected="${selectedFolderId != null and selectedFolderId == f.id}"></option>
-                        </select>
-                        <button type="submit" class="btn btn-secondary">Lọc</button>
-                    </form>
-                </div>
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased flex flex-col">
 
-                <div class="overflow-x-auto">
-                    <table class="data-table w-full text-left border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="py-2.5 px-3">Tên tài liệu</th>
-                                <th class="py-2.5 px-3">Định dạng</th>
-                                <th class="py-2.5 px-3">Thư mục / Lớp</th>
-                                <th class="py-2.5 px-3 text-right">Kích thước</th>
-                                <th class="py-2.5 px-3">Giáo viên</th>
-                                <th class="py-2.5 px-3 text-right">Tải về</th>
-                            </tr>
-                        </thead>
-                        <tbody class="text-[13px]">
-                            <tr th:if="${#lists.isEmpty(documents)}">
-                                <td colspan="6" class="py-10 text-center text-xs text-zinc-400">Không tìm thấy tài liệu nào.</td>
-                            </tr>
-                            <tr th:each="doc : ${documents}">
-                                <td class="py-2.5 px-3 font-medium" th:text="${doc.title}">Tài liệu</td>
-                                <td class="py-2.5 px-3"><span class="badge" th:text="${doc.fileType}">PDF</span></td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${doc.folder != null ? doc.folder.name : (doc.schoolClass != null ? doc.schoolClass.className : 'Chung')}">Chung</td>
-                                <td class="py-2.5 px-3 text-right text-xs text-zinc-500 tabular-nums" th:text="${doc.formattedSize}">1 MB</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-600 dark:text-zinc-400" th:text="${doc.teacher.fullName}">GV</td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
-                                    <button type="button"
-                                            th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}"
-                                            onclick="openFilePreview(this.dataset.title, this.dataset.url)"
-                                            class="btn btn-secondary text-xs py-1 px-2.5">Xem trước</button>
-                                    <a th:href="@{${doc.fileUrl}}" target="_blank" class="btn btn-primary text-xs py-1 px-2.5">Tải về</a>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+<th:block th:replace="~{fragments/student-nav :: studentNav('documents')}"></th:block>
 
-                <footer th:replace="~{fragments/footer :: footer}"></footer>
-            </div>
-        </main>
+<main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+    <!-- Header & Bộ lọc -->
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 mb-6 border-b border-[var(--border-color)]">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight">Kho học liệu</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tài liệu công khai, giáo trình và học liệu từ các lớp học của bạn.</p>
+        </div>
+        <form th:action="@{/student/documents}" method="get" class="flex flex-wrap items-center gap-2 shrink-0">
+            <input name="q" th:value="${q}" type="text" placeholder="Tìm tên tài liệu..." class="form-input w-52">
+            <select name="folderId" class="form-input w-44">
+                <option value="">Mọi thư mục</option>
+                <option th:each="f : ${folders}" th:value="${f.id}" th:text="${f.name}"
+                        th:selected="${selectedFolderId != null and selectedFolderId == f.id}"></option>
+            </select>
+            <input type="hidden" name="type" th:value="${selectedType}">
+            <button type="submit" class="btn btn-primary">Tìm kiếm</button>
+        </form>
     </div>
+
+    <!-- Chip lọc định dạng tài liệu -->
+    <div class="flex flex-wrap items-center gap-2 mb-6">
+        <a th:href="@{/student/documents(q=${q}, folderId=${selectedFolderId}, type='ALL')}"
+           class="px-3.5 py-1.5 rounded-full text-xs transition"
+           th:classappend="${selectedType == 'ALL' ? ' bg-blue-600 text-white font-semibold' : ' bg-[var(--bg-surface)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 font-medium hover:border-blue-400'}">
+            Tất cả
+        </a>
+        <a th:href="@{/student/documents(q=${q}, folderId=${selectedFolderId}, type='PDF')}"
+           class="px-3.5 py-1.5 rounded-full text-xs transition"
+           th:classappend="${selectedType == 'PDF' ? ' bg-rose-600 text-white font-semibold' : ' bg-[var(--bg-surface)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 font-medium hover:border-rose-400'}">
+            PDF
+        </a>
+        <a th:href="@{/student/documents(q=${q}, folderId=${selectedFolderId}, type='WORD')}"
+           class="px-3.5 py-1.5 rounded-full text-xs transition"
+           th:classappend="${selectedType == 'WORD' ? ' bg-blue-600 text-white font-semibold' : ' bg-[var(--bg-surface)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 font-medium hover:border-blue-400'}">
+            Word
+        </a>
+        <a th:href="@{/student/documents(q=${q}, folderId=${selectedFolderId}, type='EXCEL')}"
+           class="px-3.5 py-1.5 rounded-full text-xs transition"
+           th:classappend="${selectedType == 'EXCEL' ? ' bg-emerald-600 text-white font-semibold' : ' bg-[var(--bg-surface)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 font-medium hover:border-emerald-400'}">
+            Excel
+        </a>
+        <a th:href="@{/student/documents(q=${q}, folderId=${selectedFolderId}, type='SLIDE')}"
+           class="px-3.5 py-1.5 rounded-full text-xs transition"
+           th:classappend="${selectedType == 'SLIDE' ? ' bg-amber-500 text-white font-semibold' : ' bg-[var(--bg-surface)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 font-medium hover:border-amber-400'}">
+            Slide
+        </a>
+    </div>
+
+    <!-- Trạng thái rỗng -->
+    <div th:if="${#lists.isEmpty(documents)}" class="surface-card py-16 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="folder-search" class="w-6 h-6"></i>
+        </div>
+        <p class="text-base font-semibold text-slate-900 dark:text-zinc-100">Không tìm thấy tài liệu nào</p>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Thử thay đổi từ khóa hoặc chọn định dạng tài liệu khác.</p>
+    </div>
+
+    <!-- LƯỚI Ô TÀI LIỆU (4 cột trên màn lớn) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" th:if="${!#lists.isEmpty(documents)}">
+        <article th:each="doc : ${documents}"
+                 class="surface-card overflow-hidden flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+            <div>
+                <!-- Dải icon loại file -->
+                <div class="px-5 py-5 flex items-center justify-between border-b border-[var(--border-color)]"
+                     th:classappend="${doc.fileType == 'PDF' ? ' bg-rose-50/80 dark:bg-rose-950/30' : (doc.fileType == 'WORD' ? ' bg-blue-50/80 dark:bg-blue-950/30' : (doc.fileType == 'EXCEL' ? ' bg-emerald-50/80 dark:bg-emerald-950/30' : (doc.fileType == 'SLIDE' ? ' bg-amber-50/80 dark:bg-amber-950/30' : ' bg-slate-50 dark:bg-zinc-900')))}">
+                    <div class="w-12 h-12 rounded-xl bg-[var(--bg-surface)] shadow-xs flex items-center justify-center"
+                         th:classappend="${doc.fileType == 'PDF' ? ' text-rose-600 dark:text-rose-400' : (doc.fileType == 'WORD' ? ' text-blue-600 dark:text-blue-400' : (doc.fileType == 'EXCEL' ? ' text-emerald-600 dark:text-emerald-400' : (doc.fileType == 'SLIDE' ? ' text-amber-600 dark:text-amber-400' : ' text-slate-600 dark:text-zinc-300')))}">
+                        <i th:attr="data-lucide=${doc.fileType == 'EXCEL' ? 'file-spreadsheet' : (doc.fileType == 'SLIDE' ? 'presentation' : 'file-text')}" class="w-6 h-6"></i>
+                    </div>
+                    <div class="text-right space-y-1">
+                        <span class="badge"
+                              th:classappend="${doc.fileType == 'PDF' ? ' badge-rose' : (doc.fileType == 'WORD' ? ' badge-blue' : (doc.fileType == 'EXCEL' ? ' badge-emerald' : (doc.fileType == 'SLIDE' ? ' badge-amber' : '')))}"
+                              th:text="${doc.fileType}">PDF</span>
+                        <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums" th:text="${doc.formattedSize}">1 MB</p>
+                    </div>
+                </div>
+
+                <!-- Nội dung thẻ -->
+                <div class="p-5 space-y-2">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-zinc-100 line-clamp-2 leading-snug min-h-[2.6rem]"
+                        th:text="${doc.title}">Tên tài liệu</h2>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 truncate">
+                        <i data-lucide="folder" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span class="truncate" th:text="${doc.folder != null ? doc.folder.name : (doc.schoolClass != null ? doc.schoolClass.className : 'Chung')}">Chung</span>
+                    </p>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 truncate">
+                        <i data-lucide="user" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span class="truncate" th:text="${doc.teacher.fullName}">Giáo viên</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Hành động -->
+            <div class="px-5 pb-4 pt-3 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-2">
+                <button type="button"
+                        th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}"
+                        onclick="openFilePreview(this.dataset.title, this.dataset.url)"
+                        class="btn btn-secondary text-xs py-2 px-2.5">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    Xem trước
+                </button>
+                <a th:href="@{${doc.fileUrl}}" target="_blank" class="btn btn-primary text-xs py-2 px-2.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    Tải về
+                </a>
+            </div>
+        </article>
+    </div>
+</main>
+
+<div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </div>
+
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

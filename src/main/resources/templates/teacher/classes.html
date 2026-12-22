@@ -10,7 +10,7 @@
             <div class="max-w-6xl mx-auto">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-[var(--border-color)]">
                     <div>
                         <h1 class="text-lg font-semibold">Quản lý Lớp học</h1>
                         <p class="text-xs text-zinc-500 mt-0.5">Nhấn vào tên lớp để xem danh sách học sinh, bài tập và đề thi của lớp.</p>
@@ -18,7 +18,7 @@
                     <button type="button" onclick="openModal('modal-create-class')" class="btn btn-primary">+ Tạo lớp mới</button>
                 </div>
 
-                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                <div class="overflow-x-auto surface-card">
                     <table class="data-table w-full text-left border-collapse">
                         <thead>
                             <tr>
@@ -67,8 +67,8 @@
     </div>
 </div>
 
-<div id="modal-create-class" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
+<div id="modal-create-class" data-modal class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
             <h3 class="font-semibold text-sm">Tạo lớp học mới</h3>
             <button type="button" onclick="closeModal('modal-create-class')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>

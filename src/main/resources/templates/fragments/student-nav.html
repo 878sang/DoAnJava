@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="studentNav(activeKey)">
+    <!-- Backdrop menu mobile -->
+    <div id="mobile-sidebar-backdrop"
+         onclick="closeMobileSidebar()"
+         class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-40 lg:hidden"></div>
+
+    <!-- Drawer menu trên Mobile (slide từ trái) -->
+    <aside id="app-sidebar"
+           class="fixed inset-y-0 left-0 z-50 w-72 bg-[var(--bg-surface)] border-r border-[var(--border-color)] flex flex-col justify-between transform -translate-x-full transition-transform duration-200 lg:hidden">
+        <div>
+            <div class="h-16 px-4 flex items-center justify-between border-b border-[var(--border-color)]">
+                <a th:href="@{/student/courses}" class="flex items-center gap-2.5">
+                    <img th:if="${siteLogoUrl != null and !siteLogoUrl.isBlank()}" th:src="${siteLogoUrl}" alt="Logo" class="w-8 h-8 rounded-lg object-contain">
+                    <div th:unless="${siteLogoUrl != null and !siteLogoUrl.isBlank()}"
+                         class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                        <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                    </div>
+                    <span class="font-bold text-base text-slate-900 dark:text-zinc-100"
+                          th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</span>
+                </a>
+                <button type="button" onclick="closeMobileSidebar()" class="btn-icon" aria-label="Đóng menu">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <nav class="p-3 space-y-1">
+                <a th:href="@{/student/courses}" class="nav-item" th:classappend="${activeKey == 'courses' ? ' is-active' : ''}">
+                    <span class="flex items-center gap-3"><i data-lucide="play-square" class="w-4 h-4"></i><span>Khóa học &amp; Video</span></span>
+                </a>
+                <a th:href="@{/student/exams}" class="nav-item" th:classappend="${activeKey == 'exams' ? ' is-active' : ''}">
+                    <span class="flex items-center gap-3"><i data-lucide="file-check-2" class="w-4 h-4"></i><span>Kỳ thi &amp; Ôn luyện</span></span>
+                </a>
+                <a th:href="@{/student/homeworks}" class="nav-item" th:classappend="${activeKey == 'homeworks' ? ' is-active' : ''}">
+                    <span class="flex items-center gap-3"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Bài tập về nhà</span></span>
+                </a>
+                <a th:href="@{/student/classes}" class="nav-item" th:classappend="${activeKey == 'classes' ? ' is-active' : ''}">
+                    <span class="flex items-center gap-3"><i data-lucide="users" class="w-4 h-4"></i><span>Lớp học của tôi</span></span>
+                </a>
+                <a th:href="@{/student/documents}" class="nav-item" th:classappend="${activeKey == 'documents' ? ' is-active' : ''}">
+                    <span class="flex items-center gap-3"><i data-lucide="book-open" class="w-4 h-4"></i><span>Kho học liệu</span></span>
+                </a>
+                <a th:href="@{/student/stats}" class="nav-item" th:classappend="${activeKey == 'stats' ? ' is-active' : ''}">
+                    <span class="flex items-center gap-3"><i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>Kết quả &amp; Thống kê</span></span>
+                </a>
+                <div class="pt-3 mt-3 border-t border-[var(--border-color)] space-y-1">
+                    <a th:href="@{/notifications}" class="nav-item" th:classappend="${activeKey == 'notifications' ? ' is-active' : ''}">
+                        <span class="flex items-center gap-3"><i data-lucide="bell" class="w-4 h-4"></i><span>Thông báo</span></span>
+                    </a>
+                    <a th:href="@{/profile}" class="nav-item" th:classappend="${activeKey == 'profile' ? ' is-active' : ''}">
+                        <span class="flex items-center gap-3"><i data-lucide="user-circle" class="w-4 h-4"></i><span>Hồ sơ cá nhân</span></span>
+                    </a>
+                    <a th:href="@{/contact}" class="nav-item" th:classappend="${activeKey == 'contact' ? ' is-active' : ''}">
+                        <span class="flex items-center gap-3"><i data-lucide="mail" class="w-4 h-4"></i><span>Liên hệ &amp; Góp ý</span></span>
+                    </a>
+                </div>
+            </nav>
+        </div>
+        <div class="p-4 border-t border-[var(--border-color)] flex items-center justify-between text-xs">
+            <span class="text-zinc-500">Tài khoản</span>
+            <span class="badge badge-blue">Học sinh</span>
+        </div>
+    </aside>
+
+    <!-- HEADER MENU NGANG PHÍA TRÊN (Nền xanh đậm tách biệt rõ ràng với nền trang) -->
+    <header class="sticky top-0 z-30 h-16 bg-[#1E3A8A] dark:bg-[#0F172A] border-b border-blue-900/60 dark:border-slate-800 shadow-md">
+        <div class="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-3 shrink-0">
+                <button type="button" onclick="openMobileSidebar()" aria-label="Mở menu"
+                        class="lg:hidden inline-flex items-center justify-center p-2 rounded-lg text-white/90 hover:bg-white/15 transition cursor-pointer">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <a th:href="@{/student/courses}" class="flex items-center gap-2.5">
+                    <img th:if="${siteLogoUrl != null and !siteLogoUrl.isBlank()}" th:src="${siteLogoUrl}" alt="Logo" class="w-9 h-9 rounded-lg object-contain bg-white p-0.5">
+                    <div th:unless="${siteLogoUrl != null and !siteLogoUrl.isBlank()}"
+                         class="w-9 h-9 rounded-lg bg-white text-blue-700 flex items-center justify-center shadow-sm">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-bold text-lg tracking-tight text-white"
+                          th:text="${siteName != null ? siteName : 'LearnX'}">LearnX</span>
+                </a>
+            </div>
+
+            <!-- Menu ngang chính trên Desktop -->
+            <nav class="hidden lg:flex items-center gap-1" aria-label="Điều hướng học sinh">
+                <a th:href="@{/student/courses}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[15px] whitespace-nowrap transition"
+                   th:classappend="${activeKey == 'courses' ? ' bg-white/20 text-white font-semibold shadow-xs' : ' text-blue-100 font-medium hover:bg-white/10 hover:text-white'}">
+                    <i data-lucide="play-square" class="w-4 h-4 shrink-0"></i>
+                    <span>Khóa học</span>
+                </a>
+                <a th:href="@{/student/exams}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[15px] whitespace-nowrap transition"
+                   th:classappend="${activeKey == 'exams' ? ' bg-white/20 text-white font-semibold shadow-xs' : ' text-blue-100 font-medium hover:bg-white/10 hover:text-white'}">
+                    <i data-lucide="file-check-2" class="w-4 h-4 shrink-0"></i>
+                    <span>Kỳ thi</span>
+                </a>
+                <a th:href="@{/student/homeworks}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[15px] whitespace-nowrap transition"
+                   th:classappend="${activeKey == 'homeworks' ? ' bg-white/20 text-white font-semibold shadow-xs' : ' text-blue-100 font-medium hover:bg-white/10 hover:text-white'}">
+                    <i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i>
+                    <span>Bài tập</span>
+                </a>
+                <a th:href="@{/student/classes}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[15px] whitespace-nowrap transition"
+                   th:classappend="${activeKey == 'classes' ? ' bg-white/20 text-white font-semibold shadow-xs' : ' text-blue-100 font-medium hover:bg-white/10 hover:text-white'}">
+                    <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+                    <span>Lớp học</span>
+                </a>
+                <a th:href="@{/student/documents}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[15px] whitespace-nowrap transition"
+                   th:classappend="${activeKey == 'documents' ? ' bg-white/20 text-white font-semibold shadow-xs' : ' text-blue-100 font-medium hover:bg-white/10 hover:text-white'}">
+                    <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+                    <span>Học liệu</span>
+                </a>
+                <a th:href="@{/student/stats}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[15px] whitespace-nowrap transition"
+                   th:classappend="${activeKey == 'stats' ? ' bg-white/20 text-white font-semibold shadow-xs' : ' text-blue-100 font-medium hover:bg-white/10 hover:text-white'}">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+                    <span>Thống kê</span>
+                </a>
+            </nav>
+
+            <!-- Tiện ích phải -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="toggleTheme()" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện"
+                        class="inline-flex items-center justify-center p-2 rounded-lg text-blue-100 hover:bg-white/15 hover:text-white transition cursor-pointer">
+                    <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-300"></i>
+                </button>
+
+                <!-- Thông báo -->
+                <div class="relative" data-dropdown-container th:if="${currentUser != null}">
+                    <button type="button" onclick="toggleDropdown('notif-dropdown')" aria-label="Thông báo"
+                            class="relative inline-flex items-center justify-center p-2 rounded-lg text-blue-100 hover:bg-white/15 hover:text-white transition cursor-pointer">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                        <span id="notif-dot" th:if="${unreadCount != null and unreadCount > 0}"
+                              class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-[#1E3A8A]"></span>
+                    </button>
+
+                    <div id="notif-dropdown"
+                         class="hidden absolute right-0 mt-2 w-80 bg-[var(--bg-surface)] rounded-xl shadow-lg border border-[var(--border-color)] p-3.5 z-40">
+                        <div class="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-color)]">
+                            <span class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Thông báo</span>
+                            <button type="button" onclick="markAllNotificationsRead()" class="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer">
+                                Đánh dấu đã đọc
+                            </button>
+                        </div>
+                        <div id="notif-list" class="space-y-1.5 text-xs max-h-60 overflow-y-auto custom-scrollbar">
+                            <div th:if="${#lists.isEmpty(notifications)}" class="py-5 text-center text-slate-500 dark:text-zinc-400">
+                                Không có thông báo mới.
+                            </div>
+                            <a th:each="n : ${notifications}" th:href="@{${n.link != null ? n.link : '/notifications'}}"
+                               class="block p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+                               th:classappend="${!n.read} ? ' bg-blue-50/70 dark:bg-blue-950/30 notif-unread' : ''">
+                                <p class="font-semibold text-slate-800 dark:text-zinc-100" th:text="${n.title}">Tiêu đề</p>
+                                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 line-clamp-2" th:text="${n.message}">Nội dung</p>
+                            </a>
+                        </div>
+                        <div class="pt-2.5 mt-2 border-t border-[var(--border-color)] text-center">
+                            <a th:href="@{/notifications}" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                Xem tất cả thông báo →
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tài khoản -->
+                <div class="relative pl-2 border-l border-white/20" data-dropdown-container th:if="${currentUser != null}">
+                    <button type="button" onclick="toggleDropdown('user-dropdown')"
+                            class="flex items-center gap-2 rounded-lg p-1.5 hover:bg-white/10 transition cursor-pointer">
+                        <img th:if="${currentUser.avatar != null and !currentUser.avatar.isBlank()}"
+                             th:src="@{${currentUser.avatar}}" alt="Avatar" class="w-8 h-8 rounded-full object-cover ring-2 ring-white/30">
+                        <span th:unless="${currentUser.avatar != null and !currentUser.avatar.isBlank()}"
+                              class="w-8 h-8 rounded-full bg-white text-blue-700 text-xs font-bold flex items-center justify-center shadow-xs"
+                              th:text="${currentUser.initials}">U</span>
+                        <span class="hidden xl:block text-sm font-medium text-white max-w-[140px] truncate"
+                              th:text="${currentUser.fullName}">Học sinh</span>
+                    </button>
+
+                    <div id="user-dropdown"
+                         class="hidden absolute right-0 mt-2 w-56 bg-[var(--bg-surface)] rounded-xl shadow-lg border border-[var(--border-color)] py-1.5 z-40 text-sm">
+                        <div class="px-3.5 py-2.5 border-b border-[var(--border-color)]">
+                            <p class="font-semibold text-slate-900 dark:text-zinc-100 truncate" th:text="${currentUser.fullName}">Tên</p>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400 truncate" th:text="${currentUser.email}">email@learnx.edu.vn</p>
+                        </div>
+                        <a th:href="@{/profile}" class="block w-full px-3.5 py-2 text-left text-slate-700 dark:text-zinc-200 hover:bg-[var(--bg-hover)]">
+                            Hồ sơ &amp; Bảo mật
+                        </a>
+                        <a th:href="@{/notifications}" class="block w-full px-3.5 py-2 text-left text-slate-700 dark:text-zinc-200 hover:bg-[var(--bg-hover)]">
+                            Trung tâm thông báo
+                        </a>
+                        <a th:href="@{/contact}" class="block w-full px-3.5 py-2 text-left text-slate-700 dark:text-zinc-200 hover:bg-[var(--bg-hover)]">
+                            Liên hệ &amp; Góp ý
+                        </a>
+                        <form th:action="@{/logout}" method="post" class="border-t border-[var(--border-color)] mt-1 pt-1">
+                            <button type="submit" class="w-full px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-[var(--bg-hover)] cursor-pointer">
+                                Đăng xuất
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+</th:block>
+</body>
+</html>

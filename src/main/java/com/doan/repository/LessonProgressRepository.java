@@ -12,4 +12,6 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
     Optional<LessonProgress> findByStudentAndLesson(User student, CourseLesson lesson);
     List<LessonProgress> findByStudentAndCourse(User student, Course course);
     long countByStudentAndCourseAndCompletedTrue(User student, Course course);
+    void deleteByCourse(Course course);
+    void deleteByLesson(CourseLesson lesson);
 }

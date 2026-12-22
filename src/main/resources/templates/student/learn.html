@@ -1,100 +1,268 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${course.title})}"></head>
-<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
-<div class="flex h-screen w-screen overflow-hidden">
-    <th:block th:replace="~{fragments/sidebar :: sidebar('courses')}"></th:block>
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header th:replace="~{fragments/topbar :: topbar(${course.title})}"></header>
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased flex flex-col">
 
-        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6"
-              th:attr="data-active-lesson-id=${activeLesson != null ? activeLesson.id : ''}">
-            <div class="max-w-7xl mx-auto">
+<th:block th:replace="~{fragments/student-nav :: studentNav('courses')}"></th:block>
+
+<main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+      th:attr="data-active-lesson-id=${activeLesson != null ? activeLesson.id : ''}">
+    <div>
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[var(--border-color)]">
                     <div>
-                        <a th:href="@{/student/courses}" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">← Quay lại danh sách khóa học</a>
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+                            <a th:href="@{/student/courses}" class="text-blue-600 dark:text-blue-400 hover:underline">← Danh sách khóa học</a>
+                            <span class="text-zinc-300 dark:text-zinc-700">/</span>
+                            <a th:href="@{/student/courses/{id}(id=${course.id})}" class="text-blue-600 dark:text-blue-400 hover:underline">Tổng quan đề cương</a>
+                        </div>
                         <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100 mt-0.5" th:text="${course.title}">Tên khóa học</h1>
                     </div>
-                    <div class="badge badge-blue text-xs py-1 px-3 tabular-nums">
-                        Hoàn thành: <span th:text="${completedCount} + '/' + ${totalLessons}">0/0</span> bài học
+                    <div class="flex items-center gap-3">
+                        <div class="text-right">
+                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Tiến độ khóa học:</span>
+                            <span id="header-course-progress-text"
+                                  class="text-sm font-bold text-blue-600 dark:text-blue-400 tabular-nums ml-1"
+                                  th:text="${courseProgressPercent} + '%'">0%</span>
+                        </div>
+                        <div class="w-28 h-2.5 bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                            <div id="header-course-progress-bar"
+                                 class="h-full bg-emerald-500 rounded-full transition-all"
+                                 th:style="'width:' + ${courseProgressPercent} + '%'"></div>
+                        </div>
+                        <div class="badge badge-blue text-xs py-1 px-3 tabular-nums">
+                            <span id="header-completed-count" th:text="${completedCount} + '/' + ${totalLessons}">0/0</span> bài
+                        </div>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     <!-- CỘT TRÁI: VIDEO PLAYER + CÂU HỎI TƯƠNG TÁC + TAB NỘI DUNG -->
                     <div class="lg:col-span-8 space-y-5" th:if="${activeLesson != null}">
-                        <!-- Video Player -->
-                        <div class="relative aspect-video w-full bg-zinc-950 rounded-xl overflow-hidden border border-[var(--border-color)] shadow-sm">
-                            <iframe th:if="${activeLesson.videoType.name() == 'YOUTUBE'}"
-                                    th:src="${activeLesson.youtubeEmbedUrl}"
-                                    class="w-full h-full" allowfullscreen></iframe>
-                            <video th:if="${activeLesson.videoType.name() == 'UPLOAD'}"
-                                   id="lesson-html5-video"
-                                   th:src="@{${activeLesson.videoUrl}}"
-                                   th:data-prevent-skip="${activeLesson.preventSkip}"
-                                   th:data-saved-position="${activePosition}"
-                                   controls class="w-full h-full"></video>
-                            <div th:if="${activeLesson.videoType.name() == 'NONE'}"
-                                 class="w-full h-full flex flex-col items-center justify-center text-zinc-400 text-sm">
-                                <i data-lucide="file-text" class="w-9 h-9 mb-2"></i>
-                                <span>Bài học lý thuyết (không có video)</span>
-                            </div>
-                        </div>
-
-                        <!-- Tiêu đề bài học & Nút hoàn thành -->
-                        <div class="surface-card p-5 flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <h2 class="text-lg font-semibold text-slate-900 dark:text-zinc-100" th:text="${activeLesson.title}">Tên bài giảng</h2>
-                                <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
-                                    <span th:text="'Thời lượng: ' + ${activeLesson.formattedDuration}">00:00</span>
-                                    <span th:if="${activeLesson.preventSkip}" class="badge badge-amber">Chống tua nhanh</span>
-                                </p>
-                            </div>
-                            <button type="button"
-                                    th:data-lesson-id="${activeLesson.id}"
-                                    onclick="toggleLessonComplete(this)"
-                                    th:class="${completedLessonIds.contains(activeLesson.id)} ? 'btn btn-secondary text-emerald-600 dark:text-emerald-400' : 'btn btn-primary'">
-                                <i data-lucide="check" class="w-4 h-4"></i>
-                                <span th:text="${completedLessonIds.contains(activeLesson.id)} ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành'">Đánh dấu hoàn thành</span>
-                            </button>
-                        </div>
-
-                        <!-- Câu hỏi tương tác theo mốc thời gian Video (luôn nổi bật ngay dưới video nếu có) -->
-                        <div th:if="${!#lists.isEmpty(interactions)}"
-                             class="surface-card p-5 space-y-4 border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="help-circle" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
-                                <p class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Câu hỏi tương tác trong bài giảng</p>
-                            </div>
-                            <div th:each="inter : ${interactions}"
-                                 th:id="'checkpoint-box-' + ${inter.id}"
-                                 th:data-ts="${inter.timestampSeconds}"
-                                 class="video-checkpoint space-y-2.5 border-t border-[var(--border-color)] pt-3.5 first:border-0 first:pt-0">
-                                <p class="text-sm font-medium text-slate-900 dark:text-zinc-100">
-                                    <span class="badge badge-blue font-mono mr-1.5" th:text="'[' + ${inter.timestampSeconds} + 's]'"></span>
-                                    <span th:text="${inter.question}">Câu hỏi?</span>
-                                </p>
-                                <div class="flex flex-wrap gap-2">
-                                    <button th:each="opt : ${inter.optionsArray}" type="button"
-                                            th:data-id="${inter.id}" th:data-ans="${opt}"
-                                            onclick="checkInteraction(this)"
-                                            class="btn btn-secondary text-sm py-1.5 px-3.5" th:text="${opt}">Đáp án</button>
+                        <!-- Video Player (tự động dùng thanh điều khiển 2 vùng khóa tua khi preventSkip = true) -->
+                        <div id="video-stage"
+                             class="bg-zinc-950 rounded-xl overflow-hidden border border-[var(--border-color)] shadow-sm">
+                            <div class="relative aspect-video w-full">
+                                <div th:if="${activeLesson.videoType.name() == 'YOUTUBE'}"
+                                     id="yt-player-wrapper"
+                                     class="w-full h-full"
+                                     th:data-video-url="${activeLesson.videoUrl}"
+                                     th:data-prevent-skip="${effectivePreventSkip}"
+                                     th:data-saved-position="${activePosition}">
+                                    <div id="lesson-youtube-player" class="w-full h-full"></div>
                                 </div>
-                                <p th:id="'inter-res-' + ${inter.id}" class="hidden text-sm mt-1"></p>
+                                <video th:if="${activeLesson.videoType.name() == 'UPLOAD'}"
+                                       id="lesson-html5-video"
+                                       th:src="@{${activeLesson.videoUrl}}"
+                                       th:data-prevent-skip="${effectivePreventSkip}"
+                                       th:data-saved-position="${activePosition}"
+                                       th:attr="controls=${!effectivePreventSkip ? 'controls' : null}"
+                                       class="w-full h-full"></video>
+                                <div th:if="${activeLesson.videoType.name() == 'NONE'}"
+                                     class="w-full h-full flex flex-col items-center justify-center text-zinc-400 text-sm">
+                                    <i data-lucide="file-text" class="w-9 h-9 mb-2"></i>
+                                    <span>Bài học lý thuyết (không có video)</span>
+                                </div>
+
+                                <!-- Lớp phủ chặn thao tác trực tiếp trên thanh YouTube / chuột phải khi chưa xem xong & bật chống tua -->
+                                <div th:if="${effectivePreventSkip and activeLesson.videoType.name() != 'NONE'}"
+                                     id="video-click-shield"
+                                     onclick="toggleCustomPlay()"
+                                     oncontextmenu="return false;"
+                                     class="absolute inset-0 z-10 cursor-pointer flex items-center justify-center bg-black/10 hover:bg-black/20 transition">
+                                    <div id="video-center-play"
+                                         class="w-16 h-16 rounded-full bg-blue-600/90 text-white shadow-xl flex items-center justify-center transition transform hover:scale-105">
+                                        <i data-lucide="play" class="w-7 h-7 ml-0.5"></i>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Thanh điều khiển 2 vùng (chỉ hiện khi chưa xem xong & bật chống tua nhanh) -->
+                            <div th:if="${effectivePreventSkip and activeLesson.videoType.name() != 'NONE'}"
+                                 id="custom-video-controls"
+                                 class="bg-slate-900 text-white px-4 py-3 space-y-2.5 select-none border-t border-slate-800">
+                                <!-- Thanh tiến trình 2 vùng: xanh nhạt = vùng đã xem (tua tự do), xám = vùng bị khóa -->
+                                <div class="space-y-1">
+                                    <div id="custom-seek-track"
+                                         onclick="handleCustomSeek(event)"
+                                         title="Bấm vào vùng xanh để tua lại; vùng xám bị khóa chống tua nhanh"
+                                         class="relative h-2.5 w-full rounded-full bg-slate-700 cursor-pointer overflow-hidden">
+                                        <div id="seek-watched-fill" class="absolute inset-y-0 left-0 bg-blue-400/50 rounded-full transition-all duration-150" style="width: 0%"></div>
+                                        <div id="seek-current-fill" class="absolute inset-y-0 left-0 bg-blue-500 rounded-full transition-all duration-150" style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-3 text-xs">
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" id="ctrl-play-btn" onclick="toggleCustomPlay()"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer"
+                                                title="Phát / Tạm dừng">
+                                            <i data-lucide="play" class="w-4 h-4"></i>
+                                        </button>
+                                        <button type="button" onclick="rewindCustomVideo(10)"
+                                                class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                                                title="Lùi 10 giây">
+                                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                            <span>-10s</span>
+                                        </button>
+                                        <span class="font-mono text-slate-200 tabular-nums ml-1">
+                                            <span id="ctrl-time-cur">00:00</span>
+                                            <span class="text-slate-500">/</span>
+                                            <span id="ctrl-time-dur" th:text="${activeLesson.formattedDuration}">00:00</span>
+                                        </span>
+                                    </div>
+
+                                    <div class="flex items-center gap-2">
+                                        <span class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500/15 text-amber-300 text-[11px] font-medium">
+                                            <i data-lucide="lock" class="w-3 h-3"></i>
+                                            <span>Khóa tua tới</span>
+                                        </span>
+                                        <button type="button" id="ctrl-mute-btn" onclick="toggleCustomMute()"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                                                title="Tắt / Bật tiếng">
+                                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                        </button>
+                                        <button type="button" onclick="toggleCustomFullscreen()"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                                                title="Toàn màn hình">
+                                            <i data-lucide="maximize" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
-                        <!-- Khối Tab chuyển đổi: Nội dung bài học | Tài liệu & Đề luyện tập | Hỏi đáp & Thảo luận -->
+                        <!-- Tiêu đề bài học & Tiến độ hoàn thành -->
+                        <div class="surface-card p-5 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="text-lg font-semibold text-slate-900 dark:text-zinc-100" th:text="${activeLesson.title}">Tên bài giảng</h2>
+                                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
+                                        <span id="lesson-duration-label" th:text="'Thời lượng: ' + ${activeLesson.formattedDuration}">00:00</span>
+                                        <span th:if="${activeLesson.preventSkip and activeLesson.videoType.name() != 'NONE'}" class="badge badge-amber">Chống tua nhanh</span>
+                                    </p>
+                                </div>
+
+                                <!-- Chỉ cho phép bấm "Đánh dấu hoàn thành" đối với bài học KHÔNG có video (file / lý thuyết) -->
+                                <button th:if="${activeLesson.videoType.name() == 'NONE'}"
+                                        type="button"
+                                        th:data-lesson-id="${activeLesson.id}"
+                                        onclick="toggleLessonComplete(this)"
+                                        th:class="${completedLessonIds.contains(activeLesson.id)} ? 'btn btn-secondary text-emerald-600 dark:text-emerald-400' : 'btn btn-primary'">
+                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                    <span th:text="${completedLessonIds.contains(activeLesson.id)} ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành'">Đánh dấu hoàn thành</span>
+                                </button>
+
+                                <!-- Bài có video: chỉ hiển thị huy hiệu trạng thái tự động -->
+                                <div th:if="${activeLesson.videoType.name() != 'NONE'}" id="video-completion-badge">
+                                    <span th:if="${completedLessonIds.contains(activeLesson.id)}" class="badge badge-emerald py-1.5 px-3 text-xs">
+                                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                        Đã hoàn thành bài học
+                                    </span>
+                                    <span th:unless="${completedLessonIds.contains(activeLesson.id)}" class="badge badge-blue py-1.5 px-3 text-xs">
+                                        <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+                                        Tự động hoàn thành khi xem hết video
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Thanh tiến độ xem video thực tế -->
+                            <div th:if="${activeLesson.videoType.name() != 'NONE'}"
+                                 class="pt-3 border-t border-[var(--border-subtle)] space-y-1.5"
+                                 id="video-progress-box"
+                                 th:data-completed="${completedLessonIds.contains(activeLesson.id)}"
+                                 th:data-duration="${activeLesson.durationSeconds}"
+                                 th:data-saved="${activePosition}">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-medium text-slate-600 dark:text-zinc-300">Tiến độ xem video</span>
+                                    <span id="video-progress-text" class="font-bold text-blue-600 dark:text-blue-400 tabular-nums"
+                                          th:text="${completedLessonIds.contains(activeLesson.id) ? '100%' : '0%'}">0%</span>
+                                </div>
+                                <div class="relative w-full h-2.5 bg-slate-200 dark:bg-zinc-800 rounded-full">
+                                    <div id="video-progress-bar"
+                                         class="h-full rounded-full transition-all duration-300"
+                                         th:classappend="${completedLessonIds.contains(activeLesson.id)} ? ' bg-emerald-500' : ' bg-blue-600'"
+                                         th:style="${completedLessonIds.contains(activeLesson.id) ? 'width:100%' : 'width:0%'}"></div>
+                                    <div id="video-timeline-markers" class="absolute inset-0 pointer-events-none"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- THANH ĐIỂM TƯƠNG TÁC & DẤU MỐC CÂU HỎI TRÊN VIDEO (kiểu CNPM_QLhoclieu) -->
+                        <div th:if="${!#lists.isEmpty(interactions)}"
+                             id="video-checkpoints-panel"
+                             class="surface-card p-5 space-y-3 border-blue-200 dark:border-blue-900/60">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                        <i data-lucide="help-circle" class="w-4 h-4"></i>
+                                    </span>
+                                    <p class="text-sm font-bold text-slate-900 dark:text-zinc-100"
+                                       th:text="'Bài học có ' + ${viTotal} + ' câu hỏi tương tác trên video'">Câu hỏi tương tác</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span id="vi-score-badge"
+                                          class="badge font-mono tabular-nums"
+                                          th:classappend="${viAnswered == 0 ? ' bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' : (viCorrect * 10 >= viTotal * 8 ? ' badge-emerald' : (viCorrect * 10 >= viTotal * 5 ? ' badge-amber' : ' badge-rose'))}"
+                                          th:text="'Điểm tương tác: ' + ${viScore10} + '/10'">Điểm tương tác: 0.0/10</span>
+                                    <span id="vi-summary-badge" class="badge badge-blue tabular-nums"
+                                          th:text="'Đã trả lời: ' + ${viAnswered} + '/' + ${viTotal} + ' • Đúng: ' + ${viCorrect}">Đã trả lời: 0/0</span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Chưa trả lời</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Trả lời đúng</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Trả lời sai</span>
+                                <span class="ml-auto italic flex items-center gap-1">
+                                    <i data-lucide="lock" class="w-3 h-3"></i>
+                                    Câu đã làm sẽ được khóa để xem lại, không thể sửa đáp án.
+                                </span>
+                            </div>
+
+                            <!-- Các nút mốc câu hỏi bấm mở Popup -->
+                            <div class="flex flex-wrap gap-2 pt-1" id="video-checkpoint-pills">
+                                <button th:each="inter, stat : ${interactions}"
+                                        th:with="resp=${interactionResponseMap[inter.id]}"
+                                        type="button"
+                                        th:id="'vi-pill-' + ${inter.id}"
+                                        th:data-id="${inter.id}"
+                                        th:data-index="${stat.count}"
+                                        th:data-ts="${inter.timestampSeconds}"
+                                        th:data-ts-label="${inter.formattedTimestamp}"
+                                        th:data-type="${inter.effectiveQuestionType.name()}"
+                                        th:data-type-label="${inter.typeLabel}"
+                                        th:data-question="${inter.question}"
+                                        th:data-options="${inter.effectiveQuestionType.name() == 'TRUE_FALSE' ? 'Đúng|Sai' : (inter.optionsText != null ? inter.optionsText : '')}"
+                                        th:data-answered="${resp != null}"
+                                        th:data-selected="${resp != null ? resp.selectedAnswer : ''}"
+                                        th:data-correct="${resp != null ? resp.correct : false}"
+                                        th:data-correct-answer="${resp != null ? inter.correctAnswer : ''}"
+                                        th:data-explanation="${resp != null and inter.explanation != null ? inter.explanation : ''}"
+                                        onclick="openVideoQuizModal(this.dataset.id)"
+                                        class="video-checkpoint inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold font-mono border transition cursor-pointer"
+                                        th:classappend="${resp == null ? ' bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100' : (resp.correct ? ' bg-emerald-600 text-white border-emerald-600' : ' bg-rose-600 text-white border-rose-600')}">
+                                    <i th:attr="data-lucide=${resp == null ? 'help-circle' : (resp.correct ? 'check-circle-2' : 'x-circle')}" class="w-3.5 h-3.5"></i>
+                                    <span th:text="'Câu ' + ${stat.count} + ' (' + ${inter.formattedTimestamp} + ')'">Câu 1 (00:15)</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Khối Tab chuyển đổi: Nội dung bài học | Tài liệu | Ôn luyện | Hỏi đáp & Thảo luận -->
                         <div class="surface-card overflow-hidden">
                             <div class="px-4 pt-3 border-b border-[var(--border-color)] flex items-center gap-1 overflow-x-auto" role="tablist">
                                 <button type="button" data-tab-btn="content" onclick="switchLessonTab('content')"
                                         class="lesson-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 dark:text-blue-400 whitespace-nowrap cursor-pointer transition">
                                     Nội dung bài học
                                 </button>
-                                <button type="button" data-tab-btn="resources" onclick="switchLessonTab('resources')"
+                                <button type="button" data-tab-btn="docs" onclick="switchLessonTab('docs')"
                                         class="lesson-tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer transition">
-                                    Tài liệu &amp; Đề luyện tập
-                                    <span class="ml-1 text-xs opacity-75" th:text="'(' + ${lessonDocs.size() + lessonExams.size()} + ')'"></span>
+                                    Tài liệu
+                                    <span class="ml-1 text-xs opacity-75" th:text="'(' + ${lessonDocs.size()} + ')'"></span>
+                                </button>
+                                <button type="button" data-tab-btn="practice" onclick="switchLessonTab('practice')"
+                                        class="lesson-tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer transition">
+                                    Ôn luyện
+                                    <span class="ml-1 text-xs opacity-75" th:text="'(' + ${lessonExams.size()} + ')'"></span>
                                 </button>
                                 <button type="button" data-tab-btn="discussions" onclick="switchLessonTab('discussions')"
                                         class="lesson-tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap cursor-pointer transition">
@@ -111,32 +279,50 @@
                                    class="text-zinc-500 dark:text-zinc-400">Bài học này chưa có ghi chú lý thuyết bổ sung.</p>
                             </div>
 
-                            <!-- Tab 2: Tài liệu & Đề luyện tập -->
-                            <div id="tab-panel-resources" class="lesson-tab-panel hidden p-5 space-y-5">
-                                <div th:if="${#lists.isEmpty(lessonDocs) and #lists.isEmpty(lessonExams)}"
+                            <!-- Tab 2: Tài liệu đính kèm riêng -->
+                            <div id="tab-panel-docs" class="lesson-tab-panel hidden p-5 space-y-3">
+                                <div th:if="${#lists.isEmpty(lessonDocs)}"
                                      class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                                    Bài giảng này chưa đính kèm tài liệu hoặc đề luyện tập.
+                                    Bài giảng này chưa có tài liệu đính kèm.
                                 </div>
-
-                                <div th:if="${!#lists.isEmpty(lessonDocs)}" class="space-y-2.5">
-                                    <h3 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Tài liệu đính kèm</h3>
-                                    <div class="divide-y divide-[var(--border-subtle)] border border-[var(--border-color)] rounded-lg">
-                                        <div th:each="doc : ${lessonDocs}" class="px-4 py-3 flex items-center justify-between gap-3 text-sm">
-                                            <span class="font-medium truncate" th:text="${doc.title}">Tài liệu</span>
-                                            <button type="button" th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}"
-                                                    onclick="openFilePreview(this.dataset.title, this.dataset.url)"
-                                                    class="btn btn-secondary text-xs py-1.5 px-3 shrink-0">Xem trước</button>
+                                <div th:if="${!#lists.isEmpty(lessonDocs)}"
+                                     class="divide-y divide-[var(--border-subtle)] border border-[var(--border-color)] rounded-xl overflow-hidden">
+                                    <div th:each="doc : ${lessonDocs}" class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm bg-[var(--bg-app)]">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <span class="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-600 font-bold text-[11px] flex items-center justify-center shrink-0"
+                                                  th:text="${doc.fileType != null ? doc.fileType : 'FILE'}">PDF</span>
+                                            <div class="min-w-0">
+                                                <p class="font-semibold text-slate-900 dark:text-zinc-100 truncate" th:text="${doc.title}">Tài liệu</p>
+                                                <p class="text-xs text-zinc-500" th:text="${doc.formattedSize}">1.2 MB</p>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <button type="button" th:data-title="${doc.title}" th:data-url="@{${doc.fileUrl}}" th:data-doc-id="${doc.id}"
+                                                    onclick="openFilePreview(this.dataset.title, this.dataset.url, this.dataset.docId)"
+                                                    class="btn btn-secondary text-xs py-1.5 px-3">Xem trước</button>
+                                            <a th:href="@{${doc.fileUrl}}" download
+                                               class="btn btn-primary text-xs py-1.5 px-3">Tải về</a>
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                <div th:if="${!#lists.isEmpty(lessonExams)}" class="space-y-2.5">
-                                    <h3 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Đề luyện tập của bài</h3>
-                                    <div class="divide-y divide-[var(--border-subtle)] border border-[var(--border-color)] rounded-lg">
-                                        <div th:each="ex : ${lessonExams}" class="px-4 py-3 flex items-center justify-between gap-3 text-sm">
-                                            <span class="font-medium truncate" th:text="${ex.title}">Đề</span>
-                                            <a th:href="@{/student/exams/{id}/identify(id=${ex.id})}" class="btn btn-primary text-xs py-1.5 px-3 shrink-0">Làm bài →</a>
+                            <!-- Tab 3: Ôn luyện riêng -->
+                            <div id="tab-panel-practice" class="lesson-tab-panel hidden p-5 space-y-3">
+                                <div th:if="${#lists.isEmpty(lessonExams)}"
+                                     class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                                    Bài giảng này chưa gắn đề ôn luyện nào.
+                                </div>
+                                <div th:if="${!#lists.isEmpty(lessonExams)}"
+                                     class="divide-y divide-[var(--border-subtle)] border border-[var(--border-color)] rounded-xl overflow-hidden">
+                                    <div th:each="ex : ${lessonExams}" class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm bg-[var(--bg-app)]">
+                                        <div class="min-w-0">
+                                            <p class="font-semibold text-slate-900 dark:text-zinc-100 truncate" th:text="${ex.title}">Đề ôn luyện</p>
+                                            <p class="text-xs text-zinc-500 mt-0.5"
+                                               th:text="${ex.duration} + ' phút • ' + ${ex.questions.size()} + ' câu hỏi'">15 phút • 10 câu</p>
                                         </div>
+                                        <a th:href="@{/student/exams/{id}/identify(id=${ex.id})}"
+                                           class="btn btn-primary text-xs py-1.5 px-3.5 shrink-0">Làm bài ôn luyện →</a>
                                     </div>
                                 </div>
                             </div>
@@ -144,7 +330,15 @@
                             <!-- Tab 3: Hỏi đáp & Thảo luận -->
                             <div id="tab-panel-discussions" class="lesson-tab-panel hidden p-5 space-y-4">
                                 <div class="flex flex-col sm:flex-row gap-2.5">
-                                    <input id="discussion-ts" type="number" min="0" placeholder="Mốc giây (VD: 120)" class="form-input sm:w-44">
+                                    <div class="flex gap-1.5 sm:w-52 shrink-0">
+                                        <input id="discussion-ts" type="number" min="0" placeholder="Giây (VD: 120)" class="form-input flex-1">
+                                        <button type="button" onclick="captureDiscussionTimestamp()"
+                                                title="Lấy đúng mốc giây video đang xem"
+                                                class="btn btn-secondary text-xs px-2.5 shrink-0">
+                                            <i data-lucide="timer" class="w-4 h-4 text-blue-600"></i>
+                                            Lấy mốc
+                                        </button>
+                                    </div>
                                     <input id="discussion-input" type="text" placeholder="Đặt câu hỏi về bài giảng này..." class="form-input flex-1">
                                     <button type="button" th:data-lesson-id="${activeLesson.id}" onclick="postDiscussion(this)" class="btn btn-primary shrink-0">Gửi câu hỏi</button>
                                 </div>
@@ -155,7 +349,13 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="font-semibold text-slate-900 dark:text-zinc-100" th:text="${d.user.fullName}">Tên</span>
-                                                <span th:if="${d.videoTimestampSeconds != null}" class="badge badge-blue font-mono" th:text="'@' + ${d.videoTimestampSeconds} + 's'"></span>
+                                                <button th:if="${d.videoTimestampSeconds != null}"
+                                                        type="button"
+                                                        th:data-ts="${d.videoTimestampSeconds}"
+                                                        onclick="jumpToDiscussionTimestamp(Number(this.dataset.ts))"
+                                                        title="Tua video về mốc này"
+                                                        class="badge badge-blue font-mono cursor-pointer hover:bg-blue-200 dark:hover:bg-blue-900 transition"
+                                                        th:text="'@' + ${d.videoTimestampSeconds} + 's'"></button>
                                                 <span th:if="${d.pinned}" class="badge badge-amber">Đã ghim</span>
                                                 <span th:if="${d.resolved}" class="badge badge-emerald">Đã giải đáp</span>
                                             </div>
@@ -179,6 +379,27 @@
                                 </div>
                             </div>
                         </div>
+                        <!-- Điều hướng Bài trước / Bài tiếp theo -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                            <a th:if="${prevLesson != null}"
+                               th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${prevLesson.id})}"
+                               class="btn btn-secondary">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                                <span class="truncate max-w-[200px]" th:text="'Bài trước: ' + ${prevLesson.title}">Bài trước</span>
+                            </a>
+                            <span th:if="${prevLesson == null}" class="text-xs text-zinc-400">Đang ở bài đầu tiên</span>
+
+                            <a th:if="${nextLesson != null}"
+                               th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${nextLesson.id})}"
+                               class="btn btn-primary">
+                                <span class="truncate max-w-[200px]" th:text="'Bài tiếp: ' + ${nextLesson.title}">Bài tiếp theo</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </a>
+                            <span th:if="${nextLesson == null}" class="badge badge-emerald py-1.5 px-3">
+                                <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                                Bạn đang ở bài cuối cùng
+                            </span>
+                        </div>
                     </div>
 
                     <!-- CỘT PHẢI: DANH SÁCH CHƯƠNG & BÀI HỌC -->
@@ -191,24 +412,81 @@
                                 <p class="text-sm font-semibold text-slate-900 dark:text-zinc-100 mb-2.5" th:text="${ch.title}">Chương</p>
                                 <div class="space-y-1">
                                     <a th:each="ls : ${ch.lessons}"
+                                       th:with="lsPct=${lessonPercentMap != null and lessonPercentMap.containsKey(ls.id) ? lessonPercentMap[ls.id] : 0}, lsQi=${lessonInteractionCountMap != null and lessonInteractionCountMap.containsKey(ls.id) ? lessonInteractionCountMap[ls.id] : 0}"
                                        th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${ls.id})}"
                                        class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm transition"
                                        th:classappend="${activeLesson != null and activeLesson.id == ls.id} ? ' bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-l-2 border-blue-600 font-semibold' : ' text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'">
                                         <span class="flex items-center gap-2.5 min-w-0">
-                                            <i th:if="${completedLessonIds.contains(ls.id)}" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
-                                            <i th:unless="${completedLessonIds.contains(ls.id)}" data-lucide="play-circle" class="w-4 h-4 shrink-0"
+                                            <i th:if="${completedLessonIds.contains(ls.id) or lsPct >= 100}" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+                                            <i th:if="${!completedLessonIds.contains(ls.id) and lsPct > 0 and lsPct < 100}" data-lucide="clock" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                                            <i th:if="${!completedLessonIds.contains(ls.id) and lsPct == 0}" data-lucide="play-circle" class="w-4 h-4 shrink-0"
                                                th:classappend="${activeLesson != null and activeLesson.id == ls.id} ? ' text-blue-600 dark:text-blue-400' : ' text-zinc-400'"></i>
                                             <span class="truncate" th:text="${ls.title}">Bài học</span>
                                         </span>
-                                        <span class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0" th:text="${ls.formattedDuration}">00:00</span>
+                                        <span class="flex items-center gap-1.5 shrink-0">
+                                            <span th:if="${lsQi > 0}"
+                                                  class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[10px] font-bold tabular-nums"
+                                                  title="Số câu hỏi tương tác"
+                                                  th:text="'?' + ${lsQi}">?1</span>
+                                            <span th:if="${lsPct >= 100}" class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold tabular-nums">100%</span>
+                                            <span th:if="${lsPct > 0 and lsPct < 100}" class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold tabular-nums" th:text="${lsPct} + '%'">45%</span>
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums" th:text="${ls.formattedDuration}">00:00</span>
+                                        </span>
                                     </a>
                                 </div>
                             </div>
                         </div>
                     </aside>
                 </div>
+    </div>
+</main>
+
+<!-- POPUP MODAL CÂU HỎI TƯƠNG TÁC TRÊN VIDEO (tự bật khi đến mốc thời gian) -->
+<div id="modal-video-quiz" data-modal
+     class="hidden fixed inset-0 bg-black/55 backdrop-blur-[2px] z-[65] flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-xl w-full border border-[var(--border-color)] overflow-hidden">
+        <div class="px-5 py-4 bg-[#1E3A8A] text-white flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="help-circle" class="w-4 h-4 text-amber-300"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-sm font-bold truncate" id="vq-title">Câu hỏi tương tác</p>
+                    <p class="text-xs text-blue-200" id="vq-subtitle">Mốc 00:15 • Trắc nghiệm</p>
+                </div>
             </div>
-        </main>
+            <button type="button" id="vq-close-btn" onclick="closeVideoQuizModal(false)" class="text-blue-200 hover:text-white cursor-pointer" title="Đóng">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+            <p id="vq-question" class="text-base font-semibold text-slate-900 dark:text-zinc-100 leading-relaxed"></p>
+
+            <!-- Vùng lựa chọn (Trắc nghiệm / Đúng-Sai / Trả lời ngắn) -->
+            <div id="vq-options-area" class="space-y-2.5"></div>
+
+            <!-- Kết quả & giải thích -->
+            <div id="vq-feedback" class="hidden p-4 rounded-xl border text-sm space-y-1.5"></div>
+
+            <div class="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border-color)]">
+                <span id="vq-lock-note" class="text-xs text-zinc-500 dark:text-zinc-400">Chọn đáp án để ghi nhận điểm tương tác.</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="vq-submit-btn" onclick="submitVideoQuizAnswer()" class="btn btn-primary">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        Gửi câu trả lời
+                    </button>
+                    <button type="button" id="vq-next-btn" onclick="goNextQueuedQuiz()" class="hidden btn btn-primary">
+                        <span id="vq-next-label">Câu tiếp theo</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" id="vq-resume-btn" onclick="closeVideoQuizModal(true)" class="hidden btn btn-primary">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                        Tiếp tục xem video
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -226,6 +504,205 @@
         });
     }
 
+    function updateVideoProgressUI(percent, completed, justCompleted) {
+        const textEl = document.getElementById('video-progress-text');
+        const barEl = document.getElementById('video-progress-bar');
+        const badgeWrap = document.getElementById('video-completion-badge');
+        const pct = Math.max(0, Math.min(100, Math.round(completed ? 100 : (percent || 0))));
+        if (textEl) textEl.textContent = pct + '%';
+        if (barEl) {
+            barEl.style.width = pct + '%';
+            if (completed) {
+                barEl.classList.remove('bg-blue-600');
+                barEl.classList.add('bg-emerald-500');
+            }
+        }
+        if (completed && badgeWrap) {
+            badgeWrap.innerHTML = '<span class="badge badge-emerald py-1.5 px-3 text-xs"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Đã hoàn thành bài học</span>';
+            if (window.lucide) lucide.createIcons();
+        }
+        if (justCompleted && typeof showToast === 'function') {
+            showToast('Chúc mừng! Bạn đã hoàn thành bài học này!', 'success');
+        }
+    }
+
+    function syncCourseHeaderProgress(coursePct, completedCount, totalLessons) {
+        if (coursePct != null) {
+            const ct = document.getElementById('header-course-progress-text');
+            const cb = document.getElementById('header-course-progress-bar');
+            if (ct) ct.textContent = coursePct + '%';
+            if (cb) cb.style.width = Math.max(0, Math.min(100, coursePct)) + '%';
+        }
+        if (completedCount != null && totalLessons != null) {
+            const cc = document.getElementById('header-completed-count');
+            if (cc) cc.textContent = completedCount + '/' + totalLessons;
+        }
+    }
+
+    // Tìm mốc câu hỏi tương tác chưa trả lời sớm nhất bị chạm / bị vượt qua
+    function findBlockingUnansweredCheckpoint(currentSec) {
+        const unansweredByTs = new Map();
+        document.querySelectorAll('.video-checkpoint').forEach(cp => {
+            if (cp.dataset.answered !== 'true') {
+                const ts = parseInt(cp.dataset.ts, 10);
+                if (!isNaN(ts) && currentSec >= ts - 0.15) {
+                    if (!unansweredByTs.has(ts)) unansweredByTs.set(ts, []);
+                    unansweredByTs.get(ts).push(cp);
+                }
+            }
+        });
+        if (unansweredByTs.size === 0) return null;
+        const earliestTs = Math.min(...unansweredByTs.keys());
+        return { ts: earliestTs, pills: unansweredByTs.get(earliestTs) };
+    }
+
+    // Khởi tạo % tiến độ video ban đầu từ dữ liệu đã lưu trong DB
+    document.addEventListener('DOMContentLoaded', () => {
+        const box = document.getElementById('video-progress-box');
+        if (!box) return;
+        const completed = box.dataset.completed === 'true';
+        const duration = Number(box.dataset.duration || 0);
+        const saved = Number(box.dataset.saved || 0);
+        const pct = completed ? 100 : (duration > 0 ? Math.min(100, Math.round((saved * 100) / duration)) : 0);
+        updateVideoProgressUI(pct, completed, false);
+    });
+
+    // ==================== CUSTOM 2-ZONE ANTI-SKIP CONTROLLER ====================
+    const learnxPlayerState = {
+        getCurrentTime: () => 0,
+        getDuration: () => 0,
+        getMaxWatched: () => 0,
+        seekTo: () => {},
+        togglePlay: () => {},
+        toggleMute: () => {},
+        isPlaying: false,
+        isMuted: false
+    };
+
+    function formatClock(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        if (h > 0) {
+            return h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+        }
+        return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function syncCustomControlsUI() {
+        const cur = learnxPlayerState.getCurrentTime();
+        const dur = learnxPlayerState.getDuration();
+        const maxW = learnxPlayerState.getMaxWatched();
+
+        const curEl = document.getElementById('ctrl-time-cur');
+        const durEl = document.getElementById('ctrl-time-dur');
+        const curFill = document.getElementById('seek-current-fill');
+        const watchFill = document.getElementById('seek-watched-fill');
+        const centerPlay = document.getElementById('video-center-play');
+        const playBtn = document.getElementById('ctrl-play-btn');
+        const muteBtn = document.getElementById('ctrl-mute-btn');
+
+        if (curEl) curEl.textContent = formatClock(cur);
+        if (durEl && dur > 0) {
+            const formattedDur = formatClock(dur);
+            durEl.textContent = formattedDur;
+            const headerDur = document.getElementById('lesson-duration-label');
+            if (headerDur) headerDur.textContent = 'Thời lượng: ' + formattedDur;
+        }
+        if (dur > 0) {
+            if (curFill) curFill.style.width = Math.min(100, (cur * 100) / dur) + '%';
+            if (watchFill) watchFill.style.width = Math.min(100, (maxW * 100) / dur) + '%';
+        }
+        if (centerPlay) {
+            centerPlay.classList.toggle('opacity-0', learnxPlayerState.isPlaying);
+            centerPlay.classList.toggle('scale-90', learnxPlayerState.isPlaying);
+        }
+        if (playBtn) {
+            playBtn.innerHTML = learnxPlayerState.isPlaying
+                ? '<i data-lucide="pause" class="w-4 h-4"></i>'
+                : '<i data-lucide="play" class="w-4 h-4"></i>';
+        }
+        if (muteBtn) {
+            muteBtn.innerHTML = learnxPlayerState.isMuted
+                ? '<i data-lucide="volume-x" class="w-4 h-4 text-rose-400"></i>'
+                : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        }
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleCustomPlay() {
+        learnxPlayerState.togglePlay();
+    }
+
+    function rewindCustomVideo(seconds) {
+        const target = Math.max(0, learnxPlayerState.getCurrentTime() - seconds);
+        learnxPlayerState.seekTo(target);
+        syncCustomControlsUI();
+    }
+
+    function toggleCustomMute() {
+        learnxPlayerState.toggleMute();
+        syncCustomControlsUI();
+    }
+
+    function toggleCustomFullscreen() {
+        const stage = document.getElementById('video-stage');
+        if (!stage) return;
+        if (!document.fullscreenElement) {
+            stage.requestFullscreen?.();
+        } else {
+            document.exitFullscreen?.();
+        }
+    }
+
+    function handleCustomSeek(e) {
+        const track = document.getElementById('custom-seek-track');
+        if (!track) return;
+        const dur = learnxPlayerState.getDuration();
+        if (dur <= 0) return;
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const targetSec = ratio * dur;
+        const maxW = learnxPlayerState.getMaxWatched();
+
+        if (targetSec > maxW + 0.5) {
+            if (typeof showToast === 'function') {
+                showToast('Khóa tua nhanh: Bạn chỉ có thể tua trong phần đã xem (đến ' + formatClock(maxW) + ').', 'warning');
+            }
+            return;
+        }
+        learnxPlayerState.seekTo(targetSec);
+        syncCustomControlsUI();
+    }
+
+    // Tua tới bằng phím mũi tên phải / L chỉ trong phần đã xem; chặn nếu chưa xem qua
+    document.addEventListener('keydown', (e) => {
+        if (!document.getElementById('custom-video-controls')) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'l') {
+            e.preventDefault();
+            const cur = learnxPlayerState.getCurrentTime() || 0;
+            const maxW = learnxPlayerState.getMaxWatched() || 0;
+            const dur = learnxPlayerState.getDuration() || 0;
+            if (cur < maxW - 0.5) {
+                let target = Math.min(cur + 5, maxW);
+                if (dur > 0) target = Math.min(target, dur);
+                learnxPlayerState.seekTo(target);
+                syncCustomControlsUI();
+            } else if (typeof showToast === 'function') {
+                showToast('Chưa xem qua đoạn này nên không thể tua tới (tối đa đến ' + formatClock(maxW) + ').', 'warning');
+            }
+        } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'j') {
+            e.preventDefault();
+            rewindCustomVideo(5);
+        } else if (e.key === ' ') {
+            e.preventDefault();
+            toggleCustomPlay();
+        }
+    });
+
     // Chặn tua nhanh & dừng tại mốc câu hỏi tương tác cho video HTML5
     document.addEventListener('DOMContentLoaded', () => {
         const video = document.getElementById('lesson-html5-video');
@@ -237,16 +714,28 @@
         let seekingBack = false;
         const triggered = new Set();
 
+        learnxPlayerState.getCurrentTime = () => video.currentTime || 0;
+        learnxPlayerState.getDuration = () => (Number.isFinite(video.duration) ? video.duration : 0);
+        learnxPlayerState.getMaxWatched = () => maxWatched;
+        learnxPlayerState.seekTo = (s) => { video.currentTime = s; };
+        learnxPlayerState.togglePlay = () => { if (video.paused) video.play(); else video.pause(); };
+        learnxPlayerState.toggleMute = () => { video.muted = !video.muted; learnxPlayerState.isMuted = video.muted; };
+
         video.addEventListener('loadedmetadata', () => {
             if (maxWatched > 0 && maxWatched < video.duration) video.currentTime = maxWatched;
+            syncCustomControlsUI();
         });
+        video.addEventListener('play', () => { learnxPlayerState.isPlaying = true; syncCustomControlsUI(); });
+        video.addEventListener('pause', () => { learnxPlayerState.isPlaying = false; syncCustomControlsUI(); savePosition(true, false); });
+        video.addEventListener('ended', () => { learnxPlayerState.isPlaying = false; syncCustomControlsUI(); savePosition(true, true); });
 
-        function savePosition(force = false) {
-            if (!lessonId || (!force && Math.abs(video.currentTime - lastSaved) < 5)) return;
+        function savePosition(force = false, ended = false) {
+            if (!lessonId || (!force && !ended && Math.abs(video.currentTime - lastSaved) < 5)) return;
             const position = Math.max(0, Math.floor(video.currentTime));
+            const duration = Number.isFinite(video.duration) && video.duration > 0 ? Math.floor(video.duration) : 0;
             fetch(`/api/student/lessons/${lessonId}/video-position`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ position })
+                body: JSON.stringify({ position, duration, ended })
             }).then(async response => {
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok && data.position != null) {
@@ -257,12 +746,34 @@
                 } else if (response.ok) {
                     lastSaved = data.position ?? position;
                     maxWatched = Math.max(maxWatched, lastSaved);
+                    updateVideoProgressUI(data.percent, data.completed, data.justCompleted);
+                    syncCourseHeaderProgress(data.courseProgressPercent, data.completedCount, data.totalLessons);
+                    if (!data.completed && data.pendingInteractions > 0 && ended) {
+                        if (typeof showToast === 'function') {
+                            showToast(`Hãy hoàn thành ${data.pendingInteractions} câu hỏi tương tác còn lại để hoàn thành bài học!`, 'warning');
+                        }
+                    }
                 }
             }).catch(() => {});
         }
 
         video.addEventListener('timeupdate', () => {
             if (seekingBack) return;
+
+            // Bắt buộc hoàn thành câu hỏi tương tác mới được xem tiếp qua mốc đó
+            const blocking = findBlockingUnansweredCheckpoint(video.currentTime);
+            if (blocking) {
+                seekingBack = true;
+                video.pause();
+                video.currentTime = Math.max(0, blocking.ts);
+                setTimeout(() => seekingBack = false, 50);
+                const modalEl = document.getElementById('modal-video-quiz');
+                if (modalEl && modalEl.classList.contains('hidden')) {
+                    startCheckpointQueue(blocking.pills.map(el => el.dataset.id));
+                }
+                return;
+            }
+
             if (video.currentTime > maxWatched + 1.5 && preventSkip) {
                 seekingBack = true;
                 video.currentTime = maxWatched;
@@ -270,21 +781,14 @@
                 return;
             }
             if (video.currentTime > maxWatched) maxWatched = video.currentTime;
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+                updateVideoProgressUI((maxWatched * 100) / video.duration, false, false);
+            }
+            syncCustomControlsUI();
             savePosition();
-
-            document.querySelectorAll('.video-checkpoint').forEach(cp => {
-                const ts = parseInt(cp.dataset.ts, 10);
-                if (!triggered.has(ts) && Math.floor(video.currentTime) === ts) {
-                    triggered.add(ts);
-                    video.pause();
-                    cp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    showToast('Video tạm dừng: Hãy trả lời câu hỏi tương tác bên dưới!', 'info');
-                }
-            });
         });
 
-        video.addEventListener('pause', () => savePosition(true));
-        window.addEventListener('beforeunload', () => savePosition(true));
+        window.addEventListener('beforeunload', () => savePosition(true, false));
 
         if (preventSkip) {
             video.addEventListener('seeking', () => {
@@ -299,6 +803,155 @@
         }
     });
 
+    // Chặn tua nhanh & dừng tại mốc câu hỏi tương tác cho video YOUTUBE (YouTube IFrame API)
+    (function initYouTubePlayer() {
+        const wrapper = document.getElementById('yt-player-wrapper');
+        if (!wrapper) return;
+
+        function extractYoutubeId(url) {
+            if (!url) return '';
+            const trimmed = url.trim();
+            if (trimmed.includes('v=')) {
+                return trimmed.split('v=')[1].split('&')[0];
+            }
+            if (trimmed.includes('youtu.be/')) {
+                return trimmed.split('youtu.be/')[1].split('?')[0];
+            }
+            if (trimmed.includes('/embed/')) {
+                return trimmed.split('/embed/')[1].split('?')[0];
+            }
+            return trimmed;
+        }
+
+        const videoId = extractYoutubeId(wrapper.dataset.videoUrl);
+        if (!videoId) return;
+
+        const preventSkip = wrapper.dataset.preventSkip === 'true';
+        const lessonId = document.querySelector('[data-active-lesson-id]')?.dataset.activeLessonId;
+        let maxWatched = Number(wrapper.dataset.savedPosition || 0);
+        let lastSaved = maxWatched;
+        const triggered = new Set();
+        let ytPlayer = null;
+        let monitorTimer = null;
+
+        function saveYtPosition(force = false, ended = false) {
+            if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function' || !lessonId) return;
+            const current = Math.max(0, Math.floor(ytPlayer.getCurrentTime()));
+            const duration = typeof ytPlayer.getDuration === 'function' ? Math.max(0, Math.floor(ytPlayer.getDuration())) : 0;
+            if (!force && !ended && Math.abs(current - lastSaved) < 5) return;
+            if (preventSkip && !ended && current > maxWatched + 3) return;
+            fetch(`/api/student/lessons/${lessonId}/video-position`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ position: current, duration: duration, ended: ended })
+            }).then(async r => {
+                if (r.ok) {
+                    const data = await r.json().catch(() => ({}));
+                    lastSaved = data.position ?? current;
+                    maxWatched = Math.max(maxWatched, lastSaved);
+                    updateVideoProgressUI(data.percent, data.completed, data.justCompleted);
+                    syncCourseHeaderProgress(data.courseProgressPercent, data.completedCount, data.totalLessons);
+                    if (!data.completed && data.pendingInteractions > 0 && ended) {
+                        if (typeof showToast === 'function') {
+                            showToast(`Hãy hoàn thành ${data.pendingInteractions} câu hỏi tương tác còn lại để hoàn thành bài học!`, 'warning');
+                        }
+                    }
+                }
+            }).catch(() => {});
+        }
+
+        window.onYouTubeIframeAPIReady = function () {
+            ytPlayer = new YT.Player('lesson-youtube-player', {
+                videoId: videoId,
+                width: '100%',
+                height: '100%',
+                playerVars: {
+                    rel: 0,
+                    modestbranding: 1,
+                    controls: preventSkip ? 0 : 1,
+                    disablekb: preventSkip ? 1 : 0,
+                    fs: preventSkip ? 0 : 1,
+                    start: maxWatched > 0 ? maxWatched : 0
+                },
+                events: {
+                    onReady: function () {
+                        learnxPlayerState.getCurrentTime = () => (ytPlayer && ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0);
+                        learnxPlayerState.getDuration = () => (ytPlayer && ytPlayer.getDuration ? ytPlayer.getDuration() : 0);
+                        learnxPlayerState.getMaxWatched = () => maxWatched;
+                        learnxPlayerState.seekTo = (s) => { if (ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(s, true); };
+                        learnxPlayerState.togglePlay = () => {
+                            if (!ytPlayer) return;
+                            if (learnxPlayerState.isPlaying) ytPlayer.pauseVideo();
+                            else ytPlayer.playVideo();
+                        };
+                        learnxPlayerState.toggleMute = () => {
+                            if (!ytPlayer) return;
+                            if (ytPlayer.isMuted()) { ytPlayer.unMute(); learnxPlayerState.isMuted = false; }
+                            else { ytPlayer.mute(); learnxPlayerState.isMuted = true; }
+                        };
+                        syncCustomControlsUI();
+                    },
+                    onStateChange: function (e) {
+                        if (e.data === YT.PlayerState.PLAYING) {
+                            learnxPlayerState.isPlaying = true;
+                            syncCustomControlsUI();
+                            if (monitorTimer) clearInterval(monitorTimer);
+                            monitorTimer = setInterval(() => {
+                                if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+                                const now = ytPlayer.getCurrentTime();
+
+                                // Bắt buộc hoàn thành câu hỏi tương tác mới được xem tiếp qua mốc đó
+                                const blockingYt = findBlockingUnansweredCheckpoint(now);
+                                if (blockingYt) {
+                                    ytPlayer.pauseVideo();
+                                    ytPlayer.seekTo(Math.max(0, blockingYt.ts), true);
+                                    const modalEl = document.getElementById('modal-video-quiz');
+                                    if (modalEl && modalEl.classList.contains('hidden')) {
+                                        startCheckpointQueue(blockingYt.pills.map(el => el.dataset.id));
+                                    }
+                                    return;
+                                }
+
+                                if (preventSkip && now > maxWatched + 2.5) {
+                                    ytPlayer.seekTo(maxWatched, true);
+                                    if (typeof showToast === 'function') {
+                                        showToast('Bài giảng bật chế độ chống tua nhanh!', 'warning');
+                                    }
+                                    return;
+                                }
+                                if (now > maxWatched && now <= maxWatched + 2.5) {
+                                    maxWatched = now;
+                                }
+                                if (typeof ytPlayer.getDuration === 'function' && ytPlayer.getDuration() > 0) {
+                                    updateVideoProgressUI((maxWatched * 100) / ytPlayer.getDuration(), false, false);
+                                }
+                                syncCustomControlsUI();
+                                saveYtPosition(false, false);
+                            }, 350);
+                        } else if (e.data === YT.PlayerState.PAUSED) {
+                            learnxPlayerState.isPlaying = false;
+                            syncCustomControlsUI();
+                            if (monitorTimer) clearInterval(monitorTimer);
+                            saveYtPosition(true, false);
+                        } else if (e.data === YT.PlayerState.ENDED) {
+                            learnxPlayerState.isPlaying = false;
+                            syncCustomControlsUI();
+                            if (monitorTimer) clearInterval(monitorTimer);
+                            saveYtPosition(true, true);
+                        }
+                    }
+                }
+            });
+            window.learnxYtPlayer = ytPlayer;
+        };
+
+        window.addEventListener('beforeunload', () => saveYtPosition(true, false));
+
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+    })();
+
     function toggleLessonComplete(btn) {
         const lessonId = btn.dataset.lessonId;
         fetch(`/api/student/lessons/${lessonId}/complete`, { method: 'POST' })
@@ -309,26 +962,273 @@
             });
     }
 
-    function checkInteraction(btn) {
-        const id = btn.dataset.id;
-        const answer = btn.dataset.ans;
-        fetch(`/api/student/interactions/${id}/answer`, {
+    // ==================== POPUP CÂU HỎI TƯƠNG TÁC TRÊN VIDEO (Hỗ trợ nhiều câu cùng 1 mốc dừng) ====================
+    let activeQuizId = null;
+    let quizQueue = [];
+    let quizQueuePos = 0;
+
+    function startCheckpointQueue(ids) {
+        if (!ids || ids.length === 0) return;
+        quizQueue = ids;
+        quizQueuePos = 0;
+        openVideoQuizModal(quizQueue[0], true);
+    }
+
+    function goNextQueuedQuiz() {
+        if (quizQueuePos + 1 < quizQueue.length) {
+            quizQueuePos++;
+            openVideoQuizModal(quizQueue[quizQueuePos], true);
+        } else {
+            closeVideoQuizModal(true);
+        }
+    }
+
+    function renderTimelineMarkers() {
+        const container = document.getElementById('video-timeline-markers');
+        const box = document.getElementById('video-progress-box');
+        if (!container || !box) return;
+        const dur = learnxPlayerState.getDuration() || Number(box.dataset.duration || 0);
+        if (dur <= 0) return;
+        container.innerHTML = '';
+        document.querySelectorAll('.video-checkpoint').forEach(cp => {
+            const ts = parseInt(cp.dataset.ts, 10);
+            const pct = Math.max(0, Math.min(100, (ts * 100) / dur));
+            const answered = cp.dataset.answered === 'true';
+            const correct = cp.dataset.correct === 'true';
+            const dot = document.createElement('span');
+            dot.title = 'Câu ' + cp.dataset.index + ' (' + cp.dataset.tsLabel + ')';
+            dot.style.left = pct + '%';
+            dot.className = 'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full ring-2 ring-white dark:ring-zinc-900 '
+                + (!answered ? 'bg-amber-400' : (correct ? 'bg-emerald-500' : 'bg-rose-500'));
+            container.appendChild(dot);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', renderTimelineMarkers);
+
+    function openVideoQuizModal(id, fromQueue = false) {
+        const pill = document.getElementById('vi-pill-' + id);
+        if (!pill) return;
+        activeQuizId = id;
+        if (!fromQueue) {
+            quizQueue = [id];
+            quizQueuePos = 0;
+        }
+
+        const isAnswered = pill.dataset.answered === 'true';
+        const qType = pill.dataset.type || 'MULTIPLE_CHOICE';
+        const options = (pill.dataset.options || '').split('|').filter(s => s.trim().length > 0);
+        const selected = pill.dataset.selected || '';
+        const isCorrect = pill.dataset.correct === 'true';
+        const correctAnswer = pill.dataset.correctAnswer || '';
+        const explanation = pill.dataset.explanation || '';
+
+        const queueTag = quizQueue.length > 1 ? ` (${quizQueuePos + 1}/${quizQueue.length} tại mốc này)` : '';
+        document.getElementById('vq-title').textContent = 'Câu hỏi tương tác #' + pill.dataset.index + queueTag;
+        document.getElementById('vq-subtitle').textContent = 'Mốc ' + pill.dataset.tsLabel + ' • ' + pill.dataset.typeLabel;
+        document.getElementById('vq-question').textContent = pill.dataset.question;
+
+        const optArea = document.getElementById('vq-options-area');
+        optArea.innerHTML = '';
+        if (qType === 'SHORT_ANSWER') {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.id = 'vq-short-input';
+            input.className = 'form-input';
+            input.placeholder = 'Nhập câu trả lời ngắn của bạn...';
+            input.value = selected;
+            input.disabled = isAnswered;
+            optArea.appendChild(input);
+        } else {
+            options.forEach((optText, i) => {
+                const label = document.createElement('label');
+                const checked = isAnswered && selected.toLowerCase() === optText.trim().toLowerCase();
+                const isRightOpt = isAnswered && correctAnswer.toLowerCase() === optText.trim().toLowerCase();
+                let cls = 'flex items-center gap-3 p-3.5 rounded-xl border text-sm transition ';
+                if (isAnswered) {
+                    if (isRightOpt) cls += 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold';
+                    else if (checked) cls += 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200';
+                    else cls += 'border-[var(--border-color)] opacity-70';
+                } else {
+                    cls += 'border-[var(--border-color)] hover:bg-[var(--bg-hover)] has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/70 dark:has-[:checked]:bg-blue-950/30 cursor-pointer';
+                }
+                label.className = cls;
+                label.innerHTML = `<input type="radio" name="vq_choice" value="${optText.replace(/"/g, '&quot;')}" ${checked ? 'checked' : ''} ${isAnswered ? 'disabled' : ''} class="w-4 h-4 accent-blue-600 shrink-0"><span>${optText}</span>`;
+                optArea.appendChild(label);
+            });
+        }
+
+        const fb = document.getElementById('vq-feedback');
+        const submitBtn = document.getElementById('vq-submit-btn');
+        const nextBtn = document.getElementById('vq-next-btn');
+        const resumeBtn = document.getElementById('vq-resume-btn');
+        const lockNote = document.getElementById('vq-lock-note');
+
+        const modalEl = document.getElementById('modal-video-quiz');
+        const closeBtn = document.getElementById('vq-close-btn');
+        if (modalEl) modalEl.dataset.locked = isAnswered ? 'false' : 'true';
+        if (closeBtn) closeBtn.classList.toggle('hidden', !isAnswered);
+
+        if (isAnswered) {
+            renderQuizFeedback(isCorrect, correctAnswer, explanation, true);
+            submitBtn.classList.add('hidden');
+            if (quizQueuePos + 1 < quizQueue.length) {
+                if (nextBtn) {
+                    document.getElementById('vq-next-label').textContent = `Câu tiếp theo (${quizQueuePos + 2}/${quizQueue.length})`;
+                    nextBtn.classList.remove('hidden');
+                }
+                resumeBtn.classList.add('hidden');
+            } else {
+                if (nextBtn) nextBtn.classList.add('hidden');
+                resumeBtn.classList.remove('hidden');
+            }
+            lockNote.textContent = 'Câu hỏi đã hoàn thành — chỉ có thể xem lại.';
+        } else {
+            fb.classList.add('hidden');
+            submitBtn.classList.remove('hidden');
+            if (nextBtn) nextBtn.classList.add('hidden');
+            resumeBtn.classList.add('hidden');
+            lockNote.textContent = quizQueue.length > 1
+                ? `Bắt buộc trả lời đủ ${quizQueue.length} câu hỏi tại mốc ${pill.dataset.tsLabel} để xem tiếp video.`
+                : 'Bắt buộc trả lời câu hỏi này để tiếp tục xem video.';
+        }
+
+        if (window.renderMath) window.renderMath(document.getElementById('modal-video-quiz'));
+        openModal('modal-video-quiz');
+    }
+
+    function renderQuizFeedback(isCorrect, correctAnswer, explanation, locked) {
+        const fb = document.getElementById('vq-feedback');
+        fb.classList.remove('hidden');
+        fb.className = isCorrect
+            ? 'p-4 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 text-sm space-y-1'
+            : 'p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 text-sm space-y-1';
+        fb.innerHTML = `<p class="font-bold">${isCorrect ? 'Chính xác!' : 'Chưa đúng.'} ${!isCorrect ? 'Đáp án đúng: ' + correctAnswer : ''}</p>`
+            + (explanation ? `<p class="text-xs opacity-90">Giải thích: ${explanation}</p>` : '');
+    }
+
+    function submitVideoQuizAnswer() {
+        if (!activeQuizId) return;
+        const pill = document.getElementById('vi-pill-' + activeQuizId);
+        if (!pill) return;
+        let answer = '';
+        if (pill.dataset.type === 'SHORT_ANSWER') {
+            answer = (document.getElementById('vq-short-input')?.value || '').trim();
+        } else {
+            const chosen = document.querySelector('input[name="vq_choice"]:checked');
+            answer = chosen ? chosen.value.trim() : '';
+        }
+        if (!answer) {
+            if (typeof showToast === 'function') showToast('Vui lòng chọn hoặc nhập đáp án trước!', 'warning');
+            return;
+        }
+
+        fetch(`/api/student/interactions/${activeQuizId}/answer`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ answer })
         }).then(r => r.json()).then(data => {
-            const res = document.getElementById('inter-res-' + id);
-            res.classList.remove('hidden');
-            if (data.correct) {
-                res.className = 'text-sm mt-1 text-emerald-600 dark:text-emerald-400 font-medium';
-                res.textContent = 'Chính xác! ' + (data.explanation || '');
-                const video = document.getElementById('lesson-html5-video');
-                if (video && video.paused) video.play();
-            } else {
-                res.className = 'text-sm mt-1 text-rose-600 dark:text-rose-400 font-medium';
-                res.textContent = `Chưa đúng. Đáp án đúng là: ${data.correctAnswer}. ${data.explanation || ''}`;
+            pill.dataset.answered = 'true';
+            pill.dataset.selected = data.selectedAnswer || answer;
+            pill.dataset.correct = String(!!data.correct);
+            pill.dataset.correctAnswer = data.correctAnswer || '';
+            pill.dataset.explanation = data.explanation || '';
+
+            pill.className = 'video-checkpoint inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold font-mono border transition cursor-pointer '
+                + (data.correct ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-rose-600 text-white border-rose-600');
+            pill.innerHTML = `<i data-lucide="${data.correct ? 'check-circle-2' : 'x-circle'}" class="w-3.5 h-3.5"></i><span>Câu ${pill.dataset.index} (${pill.dataset.tsLabel})</span>`;
+
+            if (data.stats) {
+                const scoreBadge = document.getElementById('vi-score-badge');
+                const sumBadge = document.getElementById('vi-summary-badge');
+                if (scoreBadge) {
+                    const s10 = Number(data.stats.score10 || 0);
+                    scoreBadge.textContent = 'Điểm tương tác: ' + s10.toFixed(1) + '/10';
+                    scoreBadge.className = 'badge font-mono tabular-nums ' + (s10 >= 8 ? 'badge-emerald' : (s10 >= 5 ? 'badge-amber' : 'badge-rose'));
+                }
+                if (sumBadge) {
+                    sumBadge.textContent = `Đã trả lời: ${data.stats.answered}/${data.stats.total} • Đúng: ${data.stats.correct}`;
+                }
             }
+            renderTimelineMarkers();
+            if (window.lucide) lucide.createIcons();
+
+            // Mở khóa modal sau khi câu hiện tại đã trả lời xong & đồng bộ tiến độ khóa học
+            const modalEl = document.getElementById('modal-video-quiz');
+            const closeBtn = document.getElementById('vq-close-btn');
+            if (modalEl) modalEl.dataset.locked = 'false';
+            if (closeBtn) closeBtn.classList.remove('hidden');
+
+            if (data.lessonCompleted) {
+                updateVideoProgressUI(100, true, !!data.justCompleted);
+            }
+            syncCourseHeaderProgress(data.courseProgressPercent, data.completedCount, data.totalLessons);
+
+            renderQuizFeedback(!!data.correct, data.correctAnswer || '', data.explanation || '', true);
+            document.getElementById('vq-submit-btn').classList.add('hidden');
+            const nextBtn = document.getElementById('vq-next-btn');
+            const resumeBtn = document.getElementById('vq-resume-btn');
+            if (quizQueuePos + 1 < quizQueue.length) {
+                if (nextBtn) {
+                    document.getElementById('vq-next-label').textContent = `Câu tiếp theo (${quizQueuePos + 2}/${quizQueue.length})`;
+                    nextBtn.classList.remove('hidden');
+                }
+                resumeBtn.classList.add('hidden');
+                document.getElementById('vq-lock-note').textContent = 'Đã lưu câu trả lời. Bấm "Câu tiếp theo" để hoàn thành mốc này.';
+            } else {
+                if (nextBtn) nextBtn.classList.add('hidden');
+                resumeBtn.classList.remove('hidden');
+                document.getElementById('vq-lock-note').textContent = 'Đã hoàn thành tất cả câu hỏi tại mốc này!';
+            }
+            document.querySelectorAll('#vq-options-area input').forEach(inp => inp.disabled = true);
         });
+    }
+
+    function closeVideoQuizModal(resume) {
+        const modalEl = document.getElementById('modal-video-quiz');
+        if (modalEl && modalEl.dataset.locked === 'true') {
+            if (typeof showToast === 'function') {
+                showToast('Bạn phải trả lời câu hỏi tương tác này mới được xem tiếp video!', 'warning');
+            }
+            return;
+        }
+        closeModal('modal-video-quiz');
+        if (resume) {
+            const video = document.getElementById('lesson-html5-video');
+            if (video && video.paused) video.play();
+            if (window.learnxYtPlayer && typeof window.learnxYtPlayer.playVideo === 'function') {
+                window.learnxYtPlayer.playVideo();
+            }
+        }
+    }
+
+    function checkInteraction(btn) {
+        openVideoQuizModal(btn.dataset.id);
+    }
+
+    function captureDiscussionTimestamp() {
+        const sec = Math.floor(learnxPlayerState.getCurrentTime() || 0);
+        const inp = document.getElementById('discussion-ts');
+        if (inp) {
+            inp.value = sec;
+            if (typeof showToast === 'function') {
+                showToast('Đã lấy mốc video ' + formatClock(sec) + ' (' + sec + 's)!', 'info');
+            }
+        }
+    }
+
+    function jumpToDiscussionTimestamp(sec) {
+        const maxW = learnxPlayerState.getMaxWatched ? learnxPlayerState.getMaxWatched() : 0;
+        const hasShield = !!document.getElementById('custom-video-controls');
+        if (hasShield && sec > maxW + 1) {
+            if (typeof showToast === 'function') {
+                showToast('Bài giảng bật chống tua nhanh — bạn chỉ có thể tua tới mốc đã xem (' + formatClock(maxW) + ').', 'warning');
+            }
+            return;
+        }
+        learnxPlayerState.seekTo(sec);
+        syncCustomControlsUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function postDiscussion(btn) {

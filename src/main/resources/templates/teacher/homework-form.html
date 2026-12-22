@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Tạo bài tập mới')}"></head>
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
+<div class="flex h-screen w-screen overflow-hidden">
+    <th:block th:replace="~{fragments/sidebar :: sidebar('homeworks')}"></th:block>
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header th:replace="~{fragments/topbar :: topbar('Tạo bài tập mới')}"></header>
+        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
+            <div class="max-w-7xl mx-auto space-y-6">
+                <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <!-- Header trang Tạo bài tập (chuẩn CNPM_QLhoclieu/assignments/form.blade.php) -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-color)]">
+                    <div>
+                        <a th:href="@{/teacher/homeworks}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-blue-600 transition">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                            <span>Danh sách bài tập về nhà</span>
+                        </a>
+                        <h1 class="text-xl font-bold text-slate-900 dark:text-zinc-100 mt-1 flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-blue-600"></i>
+                            <span>Tạo bài tập mới</span>
+                        </h1>
+                    </div>
+                    <span class="badge badge-blue py-1.5 px-3">Tạo mới</span>
+                </div>
+
+                <form id="homeworkCreateForm"
+                      th:action="@{/teacher/homeworks}"
+                      method="post"
+                      enctype="multipart/form-data"
+                      onsubmit="return validateAndPrepareHomeworkForm()"
+                      class="space-y-6">
+                    <input type="hidden" name="answerKey" id="hw-answer-key" value="">
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                        <!-- CỘT TRÁI (5/12): THÔNG TIN BÀI TẬP & HÌNH THỨC NỘP -->
+                        <div class="lg:col-span-5">
+                            <div class="surface-card p-5 sm:p-6 space-y-4 h-full">
+                                <h2 class="text-base font-bold text-slate-900 dark:text-zinc-100 pb-3 border-b border-[var(--border-color)] flex items-center gap-2">
+                                    <i data-lucide="info" class="w-4 h-4 text-blue-600"></i>
+                                    <span>Thông tin bài tập</span>
+                                </h2>
+
+                                <div>
+                                    <label class="form-label">Tiêu đề bài tập <span class="text-rose-500">*</span></label>
+                                    <input name="title" type="text" required maxlength="255"
+                                           placeholder="VD: Bài tập Chương 1 — Thiết kế Cơ sở dữ liệu"
+                                           class="form-input">
+                                </div>
+
+                                <div>
+                                    <label class="form-label">Mô tả / Hướng dẫn làm bài</label>
+                                    <textarea name="description" rows="3"
+                                              placeholder="Nhập hướng dẫn, yêu cầu hoặc lưu ý cho học viên..."
+                                              class="form-input"></textarea>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="form-label text-xs">Giao cho lớp học</label>
+                                        <select id="hw-class-select" name="classId" onchange="onHwClassChange()" class="form-input text-sm">
+                                            <option value="">— Chọn lớp học (hoặc để chung tất cả) —</option>
+                                            <option th:each="cls : ${classes}"
+                                                    th:value="${cls.id}"
+                                                    th:selected="${selectedClassId != null and selectedClassId == cls.id}"
+                                                    th:text="${cls.className}"></option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label text-xs">Hạn nộp bài</label>
+                                        <input name="deadline" type="datetime-local" class="form-input text-sm">
+                                        <p class="text-[11px] text-zinc-500 mt-1">Để trống nếu không giới hạn.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Gắn vào Khóa học → Chương học → Bài giảng (chỉ hiện sau khi chọn lớp học) -->
+                                <div id="hw-course-link-box" class="p-3.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] space-y-2.5">
+                                    <p class="text-xs font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-1.5">
+                                        <i data-lucide="book-open" class="w-4 h-4 text-blue-600"></i>
+                                        <span>Gắn vào Khóa học / Chương / Bài giảng (tùy chọn)</span>
+                                    </p>
+                                    <p id="hw-class-hint" class="text-xs text-zinc-500 italic">
+                                        Vui lòng chọn <strong>Lớp học</strong> ở trên để hiển thị các khóa học tương ứng.
+                                    </p>
+                                    <div id="hw-course-fields" class="hidden space-y-2.5">
+                                        <div>
+                                            <label class="form-label text-[11px] mb-1">Khóa học</label>
+                                            <select id="hw-course-select" name="courseId" onchange="onHwCourseChange()" class="form-input text-xs py-2 bg-[var(--bg-surface)]">
+                                                <option value="">— Không gắn khóa học cụ thể —</option>
+                                            </select>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                            <div>
+                                                <label class="form-label text-[11px] mb-1">Chương học</label>
+                                                <select id="hw-chapter-select" name="chapterId" onchange="onHwChapterChange()" class="form-input text-xs py-2 bg-[var(--bg-surface)]" disabled>
+                                                    <option value="">— Tất cả chương —</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label text-[11px] mb-1">Bài giảng</label>
+                                                <select id="hw-lesson-select" name="lessonId" class="form-input text-xs py-2 bg-[var(--bg-surface)]" disabled>
+                                                    <option value="">— Bài tập chung —</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Chọn hình thức nộp bài bằng 2 thẻ trực quan (chuẩn CNPM_QLhoclieu) -->
+                                <div class="pt-3 border-t border-[var(--border-color)] space-y-2.5">
+                                    <label class="form-label flex items-center gap-1.5">
+                                        <i data-lucide="send" class="w-4 h-4 text-blue-600"></i>
+                                        <span>Hình thức nộp bài <span class="text-rose-500">*</span></span>
+                                    </label>
+
+                                    <label id="modeCardAnswers" onclick="chooseSubmissionMode('answers')"
+                                           class="block p-3.5 rounded-xl border-2 border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 cursor-pointer transition">
+                                        <div class="flex items-start gap-2.5">
+                                            <input type="radio" name="submissionMode" id="modeAnswers" value="answers" checked
+                                                   onchange="chooseSubmissionMode('answers')" class="mt-1 accent-blue-600">
+                                            <div>
+                                                <p class="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                                                    <i data-lucide="list-checks" class="w-4 h-4 text-emerald-600"></i>
+                                                    <span>Chọn đáp án trực tiếp (Phiếu tự chấm)</span>
+                                                </p>
+                                                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                                                    Tạo bảng đáp án trắc nghiệm A/B/C/D trực quan bên phải. Hệ thống tự động chấm điểm ngay khi học sinh nộp bài.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </label>
+
+                                    <label id="modeCardFile" onclick="chooseSubmissionMode('file')"
+                                           class="block p-3.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-blue-400 cursor-pointer transition">
+                                        <div class="flex items-start gap-2.5">
+                                            <input type="radio" name="submissionMode" id="modeFile" value="file"
+                                                   onchange="chooseSubmissionMode('file')" class="mt-1 accent-blue-600">
+                                            <div>
+                                                <p class="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                                                    <i data-lucide="file-up" class="w-4 h-4 text-blue-600"></i>
+                                                    <span>Nộp file bài làm (Tự luận / Ảnh / Word / PDF)</span>
+                                                </p>
+                                                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                                                    Học viên làm bài ra giấy hoặc máy tính rồi tải file lên. Giáo viên xem trực tiếp bài làm để chấm điểm và nhận xét.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <!-- Tệp đề bài đính kèm -->
+                                <div class="pt-3 border-t border-[var(--border-color)] space-y-2">
+                                    <label class="form-label flex items-center gap-1.5">
+                                        <i data-lucide="paperclip" class="w-4 h-4 text-blue-600"></i>
+                                        <span>Tải lên tệp đề bài (tùy chọn)</span>
+                                    </label>
+                                    <input name="attachmentFile" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
+                                           class="text-xs text-zinc-600 dark:text-zinc-300 w-full p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer">
+                                    <p class="text-[11px] text-zinc-500">Hỗ trợ PDF, Word, Ảnh, ZIP. Học viên có thể xem trước và tải đề khi làm bài.</p>
+                                </div>
+
+                                <!-- Tùy chọn hiển thị đáp án -->
+                                <div class="pt-3 border-t border-[var(--border-color)]">
+                                    <label class="flex items-center gap-2.5 text-sm font-medium cursor-pointer">
+                                        <input type="checkbox" name="showAnswerToStudents" value="true" checked class="w-4 h-4 accent-blue-600">
+                                        <span>Cho phép học viên xem đáp án chuẩn sau khi nộp bài</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CỘT PHẢI (7/12): BẢNG ĐÁP ÁN NÚT TRÒN A/B/C/D HOẶC HƯỚNG DẪN NỘP FILE -->
+                        <div class="lg:col-span-7">
+                            <!-- Card 1: Bảng đáp án trực quan chuẩn CNPM_QLhoclieu -->
+                            <div id="answersModeCard" class="surface-card p-5 sm:p-6 h-full flex flex-col space-y-4">
+                                <div class="pb-3 border-b border-[var(--border-color)] space-y-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 class="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                                            <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
+                                            <span>Bảng đáp án chuẩn (Chấm tự động)</span>
+                                        </h2>
+                                        <span class="badge badge-rose text-xs tabular-nums">
+                                            Tổng: <strong id="hw-total-q">5</strong> câu • Thang 10đ
+                                        </span>
+                                    </div>
+                                    <p class="text-xs text-zinc-500">Bấm trực tiếp vào các nút tròn <strong>A / B / C / D</strong> cho từng câu hỏi. Hệ thống tự động chia đều điểm về thang 10.</p>
+                                </div>
+
+                                <!-- Thanh công cụ thêm nhanh số câu -->
+                                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)]">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <button type="button" onclick="addAnswerRows(1)" class="btn btn-primary text-xs py-1.5 px-3">+ 1 câu</button>
+                                        <button type="button" onclick="addAnswerRows(5)" class="btn btn-secondary text-xs py-1.5 px-3">+ 5 câu</button>
+                                        <button type="button" onclick="addAnswerRows(10)" class="btn btn-secondary text-xs py-1.5 px-3">+ 10 câu</button>
+                                        <button type="button" onclick="openQuickPasteKey()" class="btn btn-secondary text-xs py-1.5 px-3">
+                                            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-blue-600"></i>
+                                            Dán nhanh chuỗi đáp án
+                                        </button>
+                                    </div>
+                                    <button type="button" onclick="clearAllAnswerRows()" class="text-xs font-semibold text-rose-600 hover:underline px-2 cursor-pointer">
+                                        Xóa hết
+                                    </button>
+                                </div>
+
+                                <!-- Lưới 2 cột các dòng Câu 1..N với nút tròn A/B/C/D -->
+                                <div id="answerKeyGrid"
+                                     class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto custom-scrollbar pr-1 flex-1 content-start">
+                                </div>
+                            </div>
+
+                            <!-- Card 2: Minh họa khi chọn chế độ Nộp file bài làm -->
+                            <div id="fileModeCard" class="hidden surface-card p-6 sm:p-8 h-full flex flex-col items-center justify-center text-center space-y-4">
+                                <div class="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center shadow-xs">
+                                    <i data-lucide="file-up" class="w-8 h-8"></i>
+                                </div>
+                                <div class="space-y-1.5 max-w-md">
+                                    <h2 class="text-lg font-bold text-slate-900 dark:text-zinc-100">Hình thức: Nộp file bài làm</h2>
+                                    <p class="text-sm text-zinc-500 dark:text-zinc-400">
+                                        Học viên sẽ xem/tải tệp đề bài ở cột bên trái về làm, sau đó tải tệp bài làm (PDF, Word, ảnh chụp bài giải, ZIP...) hoặc dán link GitHub để nộp.
+                                    </p>
+                                </div>
+                                <div class="w-full max-w-md text-left p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 space-y-2 text-xs text-slate-700 dark:text-zinc-300">
+                                    <p class="font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                        Lợi ích của hình thức nộp file:
+                                    </p>
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Phù hợp cho bài tập tự luận, thiết kế sơ đồ, code đồ án hoặc bài làm trên giấy chụp ảnh.</li>
+                                        <li>Không cần nhập bảng đáp án A/B/C/D.</li>
+                                        <li>Giáo viên xem trực tiếp tệp bài làm, chấm điểm (0–10) và ghi nhận xét chi tiết.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Thanh nút bấm phía dưới -->
+                    <div class="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
+                        <p id="bottomNoticeText" class="text-xs text-zinc-500 flex items-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                            <span>Học viên sẽ thấy phiếu trắc nghiệm A/B/C/D trực quan và nhận điểm ngay sau khi nộp bài.</span>
+                        </p>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a th:href="@{/teacher/homeworks}" class="btn btn-secondary">Hủy bỏ</a>
+                            <button type="submit" class="btn btn-primary px-5">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                Hoàn tất &amp; Giao bài tập
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    const hwCourseTree = /*[[${courseTree}]]*/ [];
+    const initHwClassId = /*[[${selectedClassId}]]*/ null;
+    const initHwCourseId = /*[[${selectedCourseId}]]*/ null;
+    const initHwChapterId = /*[[${selectedChapterId}]]*/ null;
+    const initHwLessonId = /*[[${selectedLessonId}]]*/ null;
+</script>
+<script>
+    function onHwClassChange(preCourseId, preChapterId, preLessonId) {
+        const classId = document.getElementById('hw-class-select')?.value;
+        const hint = document.getElementById('hw-class-hint');
+        const fields = document.getElementById('hw-course-fields');
+        const cSel = document.getElementById('hw-course-select');
+        const chSel = document.getElementById('hw-chapter-select');
+        const lsSel = document.getElementById('hw-lesson-select');
+        if (!cSel || !chSel || !lsSel) return;
+
+        cSel.innerHTML = '<option value="">— Không gắn khóa học cụ thể —</option>';
+        chSel.innerHTML = '<option value="">— Tất cả chương —</option>';
+        lsSel.innerHTML = '<option value="">— Bài tập chung —</option>';
+        chSel.disabled = true;
+        lsSel.disabled = true;
+
+        if (!classId) {
+            if (hint) {
+                hint.innerHTML = 'Vui lòng chọn <strong>Lớp học</strong> ở trên để hiển thị các khóa học tương ứng.';
+                hint.classList.remove('hidden');
+            }
+            if (fields) fields.classList.add('hidden');
+            return;
+        }
+
+        const matchedCourses = hwCourseTree.filter(c => c.classId != null && String(c.classId) === String(classId));
+        if (matchedCourses.length === 0) {
+            if (hint) {
+                hint.innerHTML = 'Lớp học này hiện chưa có khóa học nào được gắn. Bạn vẫn có thể giao bài tập trực tiếp cho lớp.';
+                hint.classList.remove('hidden');
+            }
+            if (fields) fields.classList.add('hidden');
+            return;
+        }
+
+        if (hint) hint.classList.add('hidden');
+        if (fields) fields.classList.remove('hidden');
+
+        matchedCourses.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.title;
+            if (preCourseId != null && String(c.id) === String(preCourseId)) opt.selected = true;
+            cSel.appendChild(opt);
+        });
+
+        if (preCourseId != null) {
+            onHwCourseChange(preChapterId, preLessonId);
+        }
+    }
+
+    function onHwCourseChange(preChapterId, preLessonId) {
+        const cId = document.getElementById('hw-course-select')?.value;
+        const chSel = document.getElementById('hw-chapter-select');
+        const lsSel = document.getElementById('hw-lesson-select');
+        if (!chSel || !lsSel) return;
+
+        chSel.innerHTML = '<option value="">— Tất cả chương —</option>';
+        lsSel.innerHTML = '<option value="">— Bài tập chung —</option>';
+        lsSel.disabled = true;
+
+        const course = hwCourseTree.find(c => String(c.id) === String(cId));
+        if (!course || !course.chapters || course.chapters.length === 0) {
+            chSel.disabled = true;
+            return;
+        }
+        chSel.disabled = false;
+        course.chapters.forEach(ch => {
+            const opt = document.createElement('option');
+            opt.value = ch.id;
+            opt.textContent = ch.title;
+            if (preChapterId != null && String(ch.id) === String(preChapterId)) opt.selected = true;
+            chSel.appendChild(opt);
+        });
+        onHwChapterChange(preLessonId);
+    }
+
+    function onHwChapterChange(preLessonId) {
+        const cId = document.getElementById('hw-course-select')?.value;
+        const chId = document.getElementById('hw-chapter-select')?.value;
+        const lsSel = document.getElementById('hw-lesson-select');
+        if (!lsSel) return;
+
+        lsSel.innerHTML = '<option value="">— Bài tập chung —</option>';
+        const course = hwCourseTree.find(c => String(c.id) === String(cId));
+        const chapter = course?.chapters?.find(ch => String(ch.id) === String(chId));
+        if (!chapter || !chapter.lessons || chapter.lessons.length === 0) {
+            lsSel.disabled = true;
+            return;
+        }
+        lsSel.disabled = false;
+        chapter.lessons.forEach(ls => {
+            const opt = document.createElement('option');
+            opt.value = ls.id;
+            opt.textContent = ls.title;
+            if (preLessonId != null && String(ls.id) === String(preLessonId)) opt.selected = true;
+            lsSel.appendChild(opt);
+        });
+    }
+
+    let hwAnswers = ['A', 'B', 'C', 'D', 'A'];
+
+    function chooseSubmissionMode(mode) {
+        const isFile = mode === 'file';
+        document.getElementById('modeAnswers').checked = !isFile;
+        document.getElementById('modeFile').checked = isFile;
+
+        const cAns = document.getElementById('modeCardAnswers');
+        const cFile = document.getElementById('modeCardFile');
+        cAns.className = !isFile
+            ? 'block p-3.5 rounded-xl border-2 border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 cursor-pointer transition'
+            : 'block p-3.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-blue-400 cursor-pointer transition';
+        cFile.className = isFile
+            ? 'block p-3.5 rounded-xl border-2 border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 cursor-pointer transition'
+            : 'block p-3.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-blue-400 cursor-pointer transition';
+
+        document.getElementById('answersModeCard').classList.toggle('hidden', isFile);
+        document.getElementById('fileModeCard').classList.toggle('hidden', !isFile);
+
+        const notice = document.getElementById('bottomNoticeText');
+        if (notice) {
+            notice.innerHTML = isFile
+                ? '<i data-lucide="file-up" class="w-4 h-4 text-blue-600 shrink-0"></i><span>Học viên sẽ thấy khung xem đề bài và tải tệp bài làm trực tiếp để giáo viên chấm điểm.</span>'
+                : '<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i><span>Học viên sẽ thấy phiếu trắc nghiệm A/B/C/D trực quan và nhận điểm ngay sau khi nộp bài.</span>';
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+
+    function renderAnswerKeyGrid() {
+        const grid = document.getElementById('answerKeyGrid');
+        const totalEl = document.getElementById('hw-total-q');
+        if (totalEl) totalEl.textContent = String(hwAnswers.length);
+        if (!grid) return;
+
+        if (hwAnswers.length === 0) {
+            grid.innerHTML = '<div class="sm:col-span-2 py-12 text-center text-xs text-zinc-400 border border-dashed border-[var(--border-color)] rounded-xl">Chưa có câu hỏi nào. Bấm "+ 5 câu" hoặc "+ 10 câu" ở trên để bắt đầu.</div>';
+            return;
+        }
+
+        grid.innerHTML = hwAnswers.map((ans, idx) => `
+            <div class="p-3 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-700 dark:text-zinc-200 w-12 shrink-0 tabular-nums">Câu ${idx + 1}</span>
+                <div class="flex items-center gap-1.5">
+                    ${['A', 'B', 'C', 'D'].map(L => `
+                        <button type="button" onclick="setAnswerAt(${idx}, '${L}')"
+                                class="w-9 h-9 rounded-full font-bold text-sm border transition cursor-pointer flex items-center justify-center ${ans === L
+                                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                    : 'bg-[var(--bg-surface)] text-slate-600 dark:text-zinc-300 border-[var(--border-color)] hover:border-blue-400'}">
+                            ${L}
+                        </button>
+                    `).join('')}
+                </div>
+                <button type="button" onclick="removeAnswerRow(${idx})" title="Xóa câu ${idx + 1}"
+                        class="p-1 text-zinc-400 hover:text-rose-600 transition cursor-pointer shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function setAnswerAt(idx, letter) {
+        hwAnswers[idx] = letter;
+        renderAnswerKeyGrid();
+    }
+
+    function addAnswerRows(count) {
+        const remaining = 100 - hwAnswers.length;
+        const toAdd = Math.min(count, Math.max(0, remaining));
+        for (let i = 0; i < toAdd; i++) hwAnswers.push('A');
+        renderAnswerKeyGrid();
+    }
+
+    function removeAnswerRow(idx) {
+        hwAnswers.splice(idx, 1);
+        renderAnswerKeyGrid();
+    }
+
+    function clearAllAnswerRows() {
+        hwAnswers = [];
+        renderAnswerKeyGrid();
+    }
+
+    function openQuickPasteKey() {
+        const input = window.prompt('Nhập chuỗi đáp án (VD: A,B,C,D,A hoặc ABCDA):', hwAnswers.join(','));
+        if (input === null) return;
+        const letters = input.toUpperCase().match(/[ABCD]/g);
+        if (!letters || letters.length === 0) {
+            if (typeof showToast === 'function') showToast('Không tìm thấy đáp án hợp lệ (chỉ chấp nhận A, B, C, D)!', 'warning');
+            return;
+        }
+        hwAnswers = letters.slice(0, 100);
+        renderAnswerKeyGrid();
+        if (typeof showToast === 'function') showToast(`Đã nạp ${hwAnswers.length} đáp án chuẩn!`, 'success');
+    }
+
+    function validateAndPrepareHomeworkForm() {
+        const isAnswers = document.getElementById('modeAnswers')?.checked;
+        const keyInput = document.getElementById('hw-answer-key');
+        if (isAnswers) {
+            if (hwAnswers.length === 0) {
+                if (typeof showToast === 'function') showToast('Vui lòng thêm ít nhất 1 câu hỏi vào bảng đáp án chuẩn!', 'warning');
+                return false;
+            }
+            keyInput.value = hwAnswers.join(',');
+        } else {
+            keyInput.value = '';
+        }
+        return true;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        renderAnswerKeyGrid();
+        onHwClassChange(initHwCourseId, initHwChapterId, initHwLessonId);
+    });
+</script>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

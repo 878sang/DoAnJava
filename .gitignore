@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Khoa bi mat cuc bo (khong commit)
+/config/

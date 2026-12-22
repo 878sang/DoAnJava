@@ -9,7 +9,7 @@
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
             <div class="max-w-5xl mx-auto">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
-                <h1 class="text-lg font-semibold pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">Phản hồi từ người dùng</h1>
+                <h1 class="text-lg font-semibold pb-4 mb-5 border-b border-[var(--border-color)]">Phản hồi từ người dùng</h1>
 
                 <!-- Lọc theo trạng thái -->
                 <div class="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200/60 dark:border-zinc-800 w-fit mb-4">
@@ -24,7 +24,7 @@
                 </div>
 
                 <div class="space-y-4" th:if="${!#lists.isEmpty(contacts)}">
-                    <div th:each="c : ${contacts}" class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2.5 text-xs">
+                    <div th:each="c : ${contacts}" class="p-4 surface-card space-y-2.5 text-xs">
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="font-semibold text-sm" th:text="${c.subject}">Tiêu đề</p>

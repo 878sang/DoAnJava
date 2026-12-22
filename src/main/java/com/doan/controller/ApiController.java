@@ -24,10 +24,12 @@ public class ApiController {
     private final CourseEnrollmentRepository enrollmentRepo;
     private final LessonProgressRepository lessonProgressRepo;
     private final VideoInteractionRepository interactionRepo;
+    private final VideoInteractionResponseRepository interactionResponseRepo;
     private final LessonDiscussionRepository discussionRepo;
     private final ExamAttemptRepository attemptRepo;
     private final GeminiAiService geminiAiService;
 
+    @SuppressWarnings("unchecked")
     @PostMapping("/ai/chat")
     public ResponseEntity<?> aiChat(@RequestBody Map<String, Object> body, HttpSession session) {
         User user = getSessionUser(session);
@@ -36,6 +38,15 @@ public class ApiController {
         String message = body.get("message") != null ? body.get("message").toString().trim() : "";
         Long lessonId = parseLong(body.get("lessonId"));
         Long documentId = parseLong(body.get("documentId"));
+        String documentTitle = body.get("documentTitle") != null ? body.get("documentTitle").toString().trim() : null;
+        Integer videoTimestamp = parseInt(body.get("videoTimestamp"));
+        String frameBase64 = body.get("frameBase64") != null ? body.get("frameBase64").toString().trim() : null;
+        if (frameBase64 != null && frameBase64.length() > 2_000_000) {
+            frameBase64 = null; // giới hạn kích thước ảnh chụp màn hình video (~1.5MB)
+        }
+        java.util.List<Map<String, String>> history = body.get("history") instanceof java.util.List<?> list
+                ? (java.util.List<Map<String, String>>) list
+                : null;
         if (message.isBlank() || message.length() > 4000) {
             return ResponseEntity.badRequest().body(Map.of("error", "Câu hỏi phải có từ 1 đến 4000 ký tự."));
         }
@@ -44,7 +55,7 @@ public class ApiController {
         if (lessonId != null && lesson == null) return ResponseEntity.notFound().build();
         if (lesson != null && !canAccessCourse(user, lesson.getCourse())) return forbidden();
 
-        String reply = geminiAiService.ask(message, lessonId, documentId, user);
+        String reply = geminiAiService.ask(message, lessonId, documentId, documentTitle, history, videoTimestamp, frameBase64, user);
         return ResponseEntity.ok(Map.of("success", true, "response", reply));
     }
 
@@ -66,6 +77,13 @@ public class ApiController {
         if (lesson == null) return ResponseEntity.notFound().build();
         if (!canAccessCourse(student, lesson.getCourse())) return forbidden();
 
+        // Bài học có video bắt buộc xem xong mới hoàn thành, không cho bấm thủ công
+        if (lesson.getVideoType() != CourseLesson.VideoType.NONE) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Bài học có video cần xem xong để hệ thống tự động ghi nhận hoàn thành."
+            ));
+        }
+
         LessonProgress progress = lessonProgressRepo.findByStudentAndLesson(student, lesson)
                 .orElseGet(() -> LessonProgress.builder().student(student).course(lesson.getCourse()).lesson(lesson).build());
         boolean nextState = !progress.isCompleted();
@@ -86,21 +104,69 @@ public class ApiController {
         if (!canAccessCourse(student, lesson.getCourse())) return forbidden();
 
         Integer requested = parseInt(body.get("position"));
-        if (requested == null || requested < 0 || requested > lesson.getDurationSeconds()) {
+        Integer clientDuration = parseInt(body.get("duration"));
+        boolean ended = Boolean.TRUE.equals(body.get("ended"));
+
+        int effectiveDuration = (clientDuration != null && clientDuration > 0)
+                ? clientDuration
+                : Math.max(lesson.getDurationSeconds(), 0);
+        int maxAllowed = effectiveDuration > 0 ? effectiveDuration + 15 : Integer.MAX_VALUE;
+
+        if (requested == null || requested < 0 || requested > maxAllowed) {
             return ResponseEntity.badRequest().body(Map.of("error", "Vị trí video không hợp lệ."));
         }
 
         LessonProgress progress = lessonProgressRepo.findByStudentAndLesson(student, lesson)
                 .orElseGet(() -> LessonProgress.builder().student(student).course(lesson.getCourse()).lesson(lesson).build());
         int previous = progress.getLastPositionSeconds();
-        // Chỉ cho phép tiến thêm một khoảng nhỏ mỗi lần cập nhật; người học vẫn có thể tua lùi.
-        if (lesson.isPreventSkip() && requested > previous + 20) {
+        // Đã hoàn thành bài học -> cho phép tua tự do. Chưa hoàn thành -> chặn tua vượt tiến độ đã xem.
+        if (!progress.isCompleted() && lesson.isPreventSkip() && requested > previous + 20) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Không thể tua vượt quá tiến độ đã xem.", "position", previous));
         }
-        progress.setLastPositionSeconds(Math.max(previous, requested));
+
+        int newPos = Math.max(previous, requested);
+        progress.setLastPositionSeconds(newPos);
+
+        // Kiểm tra xem học sinh đã hoàn thành tất cả câu hỏi tương tác của bài chưa
+        var allInteractions = interactionRepo.findByLessonOrderByTimestampSecondsAsc(lesson);
+        var userResponses = interactionResponseRepo.findByStudentAndInteractionLesson(student, lesson);
+        int totalInteractions = allInteractions.size();
+        int answeredInteractions = userResponses.size();
+        int pendingInteractions = Math.max(0, totalInteractions - answeredInteractions);
+
+        boolean justCompleted = false;
+        int percent = effectiveDuration > 0 ? Math.min(100, (int) Math.round((newPos * 100.0) / effectiveDuration)) : (ended ? 100 : 0);
+        boolean watchedEnough = ended || (effectiveDuration > 0 && percent >= 95);
+
+        if (!progress.isCompleted() && watchedEnough && pendingInteractions == 0) {
+            progress.setCompleted(true);
+            progress.setCompletedAt(LocalDateTime.now());
+            percent = 100;
+            justCompleted = true;
+        } else if (progress.isCompleted()) {
+            percent = 100;
+        } else if (watchedEnough && pendingInteractions > 0) {
+            // Đã xem gần hết video nhưng chưa hoàn thành câu hỏi tương tác -> chưa chốt 100%
+            percent = Math.min(percent, 99);
+        }
+
         lessonProgressRepo.save(progress);
-        return ResponseEntity.ok(Map.of("position", progress.getLastPositionSeconds()));
+
+        int totalLessons = lessonRepo.findByCourseOrderByPositionAsc(lesson.getCourse()).size();
+        long completedCount = lessonProgressRepo.countByStudentAndCourseAndCompletedTrue(student, lesson.getCourse());
+        int courseProgressPercent = calculateCourseAverageProgress(student, lesson.getCourse());
+
+        return ResponseEntity.ok(Map.of(
+                "position", progress.getLastPositionSeconds(),
+                "completed", progress.isCompleted(),
+                "justCompleted", justCompleted,
+                "percent", percent,
+                "pendingInteractions", pendingInteractions,
+                "courseProgressPercent", courseProgressPercent,
+                "completedCount", completedCount,
+                "totalLessons", totalLessons
+        ));
     }
 
     @PostMapping("/student/interactions/{interactionId}/answer")
@@ -115,12 +181,70 @@ public class ApiController {
 
         String selected = body.getOrDefault("answer", "").trim();
         if (selected.isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "Chưa chọn đáp án."));
-        boolean isCorrect = interaction.getCorrectAnswer().equalsIgnoreCase(selected);
-        return ResponseEntity.ok(Map.of(
-                "correct", isCorrect,
-                "correctAnswer", interaction.getCorrectAnswer(),
-                "explanation", interaction.getExplanation() != null ? interaction.getExplanation() : ""
+
+        // Học sinh không được sửa đáp án sau khi đã trả lời (giống CNPM_QLhoclieu)
+        var existingOpt = interactionResponseRepo.findByInteractionAndStudent(interaction, student);
+        boolean alreadyAnswered = existingOpt.isPresent();
+        VideoInteractionResponse resp;
+        if (alreadyAnswered) {
+            resp = existingOpt.get();
+        } else {
+            boolean isCorrect = interaction.checkAnswer(selected);
+            resp = interactionResponseRepo.save(VideoInteractionResponse.builder()
+                    .interaction(interaction)
+                    .student(student)
+                    .selectedAnswer(selected)
+                    .correct(isCorrect)
+                    .build());
+        }
+
+        var allInteractions = interactionRepo.findByLessonOrderByTimestampSecondsAsc(interaction.getLesson());
+        var userResponses = interactionResponseRepo.findByStudentAndInteractionLesson(student, interaction.getLesson());
+        int total = allInteractions.size();
+        int answered = userResponses.size();
+        int pendingInteractions = Math.max(0, total - answered);
+        long correctCount = userResponses.stream().filter(VideoInteractionResponse::isCorrect).count();
+        double score10 = total > 0 ? Math.round((correctCount * 100.0) / total) / 10.0 : 0.0;
+
+        // Đồng bộ tiến độ học tập: nếu đã trả lời hết câu tương tác và đã xem >= 95% video thì tự động hoàn thành bài học
+        CourseLesson lesson = interaction.getLesson();
+        LessonProgress progress = lessonProgressRepo.findByStudentAndLesson(student, lesson).orElse(null);
+        boolean lessonCompleted = progress != null && progress.isCompleted();
+        boolean justCompleted = false;
+        if (!lessonCompleted && pendingInteractions == 0 && progress != null && lesson.getDurationSeconds() > 0) {
+            int watchPct = (int) Math.round((progress.getLastPositionSeconds() * 100.0) / lesson.getDurationSeconds());
+            if (watchPct >= 95) {
+                progress.setCompleted(true);
+                progress.setCompletedAt(LocalDateTime.now());
+                lessonProgressRepo.save(progress);
+                lessonCompleted = true;
+                justCompleted = true;
+            }
+        }
+
+        int totalLessons = lessonRepo.findByCourseOrderByPositionAsc(lesson.getCourse()).size();
+        long completedCount = lessonProgressRepo.countByStudentAndCourseAndCompletedTrue(student, lesson.getCourse());
+        int courseProgressPercent = calculateCourseAverageProgress(student, lesson.getCourse());
+
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("alreadyAnswered", alreadyAnswered);
+        result.put("correct", resp.isCorrect());
+        result.put("selectedAnswer", resp.getSelectedAnswer());
+        result.put("correctAnswer", interaction.getCorrectAnswer());
+        result.put("explanation", interaction.getExplanation() != null ? interaction.getExplanation() : "");
+        result.put("lessonCompleted", lessonCompleted);
+        result.put("justCompleted", justCompleted);
+        result.put("courseProgressPercent", courseProgressPercent);
+        result.put("completedCount", completedCount);
+        result.put("totalLessons", totalLessons);
+        result.put("stats", Map.of(
+                "total", total,
+                "answered", answered,
+                "pending", pendingInteractions,
+                "correct", correctCount,
+                "score10", score10
         ));
+        return ResponseEntity.ok(result);
     }
 
     @PostMapping("/student/lessons/{lessonId}/discussions")
@@ -166,8 +290,34 @@ public class ApiController {
         return ResponseEntity.ok(Map.of("warnings", attempt.getCheatWarningCount()));
     }
 
+    private int calculateCourseAverageProgress(User student, Course course) {
+        var lessons = lessonRepo.findByCourseOrderByPositionAsc(course);
+        if (lessons.isEmpty()) return 0;
+        var progresses = lessonProgressRepo.findByStudentAndCourse(student, course);
+        int sumPct = 0;
+        for (CourseLesson ls : lessons) {
+            LessonProgress p = progresses.stream()
+                    .filter(pr -> pr.getLesson().getId().equals(ls.getId()))
+                    .findFirst().orElse(null);
+            if (p == null) continue;
+            if (p.isCompleted()) {
+                sumPct += 100;
+            } else if (ls.getDurationSeconds() > 0) {
+                sumPct += Math.min(99, (int) Math.round((p.getLastPositionSeconds() * 100.0) / ls.getDurationSeconds()));
+            }
+        }
+        return (int) Math.round(sumPct * 1.0 / lessons.size());
+    }
+
     private boolean canAccessCourse(User user, Course course) {
         if (user.getRole() == User.Role.ADMIN || user.getRole() == User.Role.TEACHER) return true;
+        if (course.getSchoolClass() != null) {
+            boolean inClass = course.getSchoolClass().getStudents().stream()
+                    .anyMatch(s -> s.getId().equals(user.getId()));
+            if (!inClass) return false;
+        } else if (!course.isPublic()) {
+            return false;
+        }
         return enrollmentRepo.existsByCourseAndStudent(course, user);
     }
 

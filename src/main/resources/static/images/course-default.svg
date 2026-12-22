@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" fill="none">
+  <defs>
+    <linearGradient id="bgDef" x1="0" y1="0" x2="640" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4338CA"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="320" fill="url(#bgDef)"/>
+  <circle cx="560" cy="60" r="130" fill="#FFFFFF" fill-opacity="0.09"/>
+  <circle cx="70" cy="270" r="105" fill="#C4B5FD" fill-opacity="0.22"/>
+  <g transform="translate(380,68)">
+    <rect width="205" height="160" rx="18" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5"/>
+    <circle cx="102" cy="80" r="34" fill="#FFFFFF" fill-opacity="0.25"/>
+    <path d="M93 64L121 80L93 96V64Z" fill="#FFFFFF"/>
+  </g>
+  <g transform="translate(46,72)">
+    <rect width="74" height="74" rx="18" fill="#FFFFFF" fill-opacity="0.18" stroke="#FFFFFF" stroke-opacity="0.3"/>
+    <path d="M18 30L37 20L56 30L37 40L18 30Z" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M25 35V47C25 50 30.4 53 37 53C43.6 53 49 50 49 47V35" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  </g>
+  <rect x="46" y="170" width="200" height="16" rx="8" fill="#FFFFFF" fill-opacity="0.9"/>
+  <rect x="46" y="198" width="240" height="10" rx="5" fill="#E0E7FF" fill-opacity="0.8"/>
+  <rect x="46" y="218" width="165" height="10" rx="5" fill="#E0E7FF" fill-opacity="0.55"/>
+</svg>

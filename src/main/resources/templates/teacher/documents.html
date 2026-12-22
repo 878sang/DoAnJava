@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Kho học liệu Giáo viên')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('documents')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -10,21 +10,27 @@
             <div class="max-w-6xl mx-auto">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-4 pb-5 mb-5 border-b border-[var(--border-color)]">
                     <div>
-                        <h1 class="text-lg font-semibold">Kho học liệu &amp; Thư mục</h1>
-                        <p class="text-xs text-zinc-500 mt-0.5">Tải lên tài liệu PDF, Word, Excel, Slide hoặc chia sẻ liên kết cho học sinh.</p>
+                        <h1 class="text-xl font-bold text-slate-900 dark:text-zinc-100">Kho học liệu &amp; Thư mục</h1>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tải lên tài liệu PDF, Word, Excel, Slide hoặc chia sẻ liên kết cho học sinh.</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="openModal('modal-create-folder')" class="btn btn-secondary">+ Thư mục</button>
-                        <button type="button" onclick="openModal('modal-upload-doc')" class="btn btn-primary">+ Tải tài liệu</button>
+                        <button type="button" onclick="openModal('modal-create-folder')" class="btn btn-secondary">
+                            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                            Tạo thư mục
+                        </button>
+                        <button type="button" onclick="openModal('modal-upload-doc')" class="btn btn-primary">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            Tải tài liệu
+                        </button>
                     </div>
                 </div>
 
                 <!-- Tìm kiếm & lọc theo thư mục -->
-                <form th:action="@{/teacher/documents}" method="get" class="flex flex-wrap items-center gap-2 mb-3">
-                    <input name="q" th:value="${q}" type="text" placeholder="Tìm tên tài liệu..." class="form-input w-56">
-                    <select name="folderId" onchange="this.form.submit()" class="form-input w-44">
+                <form th:action="@{/teacher/documents}" method="get" class="flex flex-wrap items-center gap-2 mb-6">
+                    <input name="q" th:value="${q}" type="text" placeholder="Tìm tên tài liệu..." class="form-input w-60">
+                    <select name="folderId" onchange="this.form.submit()" class="form-input w-48">
                         <option value="">Mọi thư mục</option>
                         <option th:each="f : ${folders}" th:value="${f.id}" th:text="${f.name}"
                                 th:selected="${selectedFolderId != null and selectedFolderId == f.id}"></option>
@@ -40,50 +46,69 @@
                       th:action="@{/teacher/folders/{id}/delete(id=${selectedFolderId})}" method="post"
                       onsubmit="return confirm('Xóa thư mục? Tài liệu bên trong vẫn được giữ lại.')"></form>
 
-                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
-                    <table class="data-table w-full text-left border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="py-2.5 px-3">Tiêu đề</th>
-                                <th class="py-2.5 px-3">Thư mục</th>
-                                <th class="py-2.5 px-3">Loại</th>
-                                <th class="py-2.5 px-3 text-right">Kích thước</th>
-                                <th class="py-2.5 px-3">Hiển thị</th>
-                                <th class="py-2.5 px-3 text-right">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody class="text-[13px]">
-                            <tr th:if="${#lists.isEmpty(documents)}">
-                                <td colspan="6" class="py-10 text-center text-xs text-zinc-400">Không tìm thấy tài liệu nào.</td>
-                            </tr>
-                            <tr th:each="d : ${documents}">
-                                <td class="py-2.5 px-3 font-medium" th:text="${d.title}">Tài liệu</td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${d.folder != null ? d.folder.name : '—'}">—</td>
-                                <td class="py-2.5 px-3"><span class="badge" th:text="${d.fileType}">PDF</span></td>
-                                <td class="py-2.5 px-3 text-right text-xs text-zinc-500 tabular-nums" th:text="${d.formattedSize}">—</td>
-                                <td class="py-2.5 px-3">
-                                    <span class="badge" th:classappend="${d.public} ? ' badge-resolved' : ' badge-pending'"
+                <div th:if="${#lists.isEmpty(documents)}" class="surface-card py-16 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="folder-search" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-base font-semibold text-slate-900 dark:text-zinc-100">Không tìm thấy tài liệu nào</p>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Bấm "Tải tài liệu" để thêm học liệu mới.</p>
+                </div>
+
+                <!-- Lưới thẻ tài liệu trực quan -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" th:if="${!#lists.isEmpty(documents)}">
+                    <article th:each="d : ${documents}"
+                             class="surface-card overflow-hidden flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <!-- Dải icon loại file -->
+                            <div class="px-5 py-4 flex items-center justify-between border-b border-[var(--border-color)]"
+                                 th:classappend="${d.fileType == 'PDF' ? ' bg-rose-50/80 dark:bg-rose-950/30' : (d.fileType == 'WORD' ? ' bg-blue-50/80 dark:bg-blue-950/30' : (d.fileType == 'EXCEL' ? ' bg-emerald-50/80 dark:bg-emerald-950/30' : (d.fileType == 'SLIDE' ? ' bg-amber-50/80 dark:bg-amber-950/30' : ' bg-slate-50 dark:bg-zinc-900')))}">
+                                <div class="w-11 h-11 rounded-xl bg-[var(--bg-surface)] shadow-xs flex items-center justify-center"
+                                     th:classappend="${d.fileType == 'PDF' ? ' text-rose-600 dark:text-rose-400' : (d.fileType == 'WORD' ? ' text-blue-600 dark:text-blue-400' : (d.fileType == 'EXCEL' ? ' text-emerald-600 dark:text-emerald-400' : (d.fileType == 'SLIDE' ? ' text-amber-600 dark:text-amber-400' : ' text-slate-600 dark:text-zinc-300')))}">
+                                    <i th:attr="data-lucide=${d.fileType == 'EXCEL' ? 'file-spreadsheet' : (d.fileType == 'SLIDE' ? 'presentation' : 'file-text')}" class="w-5 h-5"></i>
+                                </div>
+                                <div class="text-right space-y-1">
+                                    <span class="badge"
+                                          th:classappend="${d.fileType == 'PDF' ? ' badge-rose' : (d.fileType == 'WORD' ? ' badge-blue' : (d.fileType == 'EXCEL' ? ' badge-emerald' : (d.fileType == 'SLIDE' ? ' badge-amber' : '')))}"
+                                          th:text="${d.fileType}">PDF</span>
+                                    <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums" th:text="${d.formattedSize}">1 MB</p>
+                                </div>
+                            </div>
+
+                            <div class="p-5 space-y-2">
+                                <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-zinc-100 line-clamp-2 leading-snug min-h-[2.75rem]"
+                                    th:text="${d.title}">Tài liệu</h2>
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400 pt-1">
+                                    <span class="flex items-center gap-1.5 truncate">
+                                        <i data-lucide="folder" class="w-3.5 h-3.5 shrink-0"></i>
+                                        <span class="truncate" th:text="${d.folder != null ? d.folder.name : 'Chưa phân loại'}">—</span>
+                                    </span>
+                                    <span class="badge" th:classappend="${d.public ? ' badge-emerald' : ' badge-amber'}"
                                           th:text="${d.public ? 'Công khai' : 'Theo lớp'}">Công khai</span>
-                                </td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
-                                    <button type="button"
-                                            th:data-title="${d.title}" th:data-url="@{${d.fileUrl}}"
-                                            onclick="openFilePreview(this.dataset.title, this.dataset.url)"
-                                            class="btn btn-secondary text-xs py-1 px-2">Xem trước</button>
-                                    <button type="button"
-                                            th:data-id="${d.id}" th:data-title="${d.title}"
-                                            th:data-folder="${d.folder != null ? d.folder.id : ''}"
-                                            th:data-class="${d.schoolClass != null ? d.schoolClass.id : ''}"
-                                            th:data-public="${d.public}"
-                                            onclick="openEditDoc(this)"
-                                            class="btn btn-secondary text-xs py-1 px-2">Sửa</button>
-                                    <form th:action="@{/teacher/documents/{id}/delete(id=${d.id})}" method="post" class="inline" onsubmit="return confirm('Xóa tài liệu này?')">
-                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="px-5 pb-4 pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2">
+                            <button type="button"
+                                    th:data-title="${d.title}" th:data-url="@{${d.fileUrl}}"
+                                    onclick="openFilePreview(this.dataset.title, this.dataset.url)"
+                                    class="btn btn-secondary flex-1 text-xs py-2">Xem trước</button>
+                            <button type="button"
+                                    th:data-id="${d.id}" th:data-title="${d.title}"
+                                    th:data-folder="${d.folder != null ? d.folder.id : ''}"
+                                    th:data-class="${d.schoolClass != null ? d.schoolClass.id : ''}"
+                                    th:data-public="${d.public}"
+                                    onclick="openEditDoc(this)"
+                                    class="btn btn-secondary text-xs py-2 px-2.5" title="Sửa">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <form th:action="@{/teacher/documents/{id}/delete(id=${d.id})}" method="post" class="inline" onsubmit="return confirm('Xóa tài liệu này?')">
+                                <button type="submit" class="btn btn-danger text-xs py-2 px-2.5" title="Xóa">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </article>
                 </div>
 
                 <footer th:replace="~{fragments/footer :: footer}"></footer>
@@ -92,9 +117,9 @@
     </div>
 </div>
 
-<div id="modal-create-folder" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-sm w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <h3 class="font-semibold text-sm mb-3">Tạo thư mục mới</h3>
+<div id="modal-create-folder" data-modal class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-sm w-full border border-[var(--border-color)] p-6">
+        <h3 class="font-semibold text-base mb-3">Tạo thư mục mới</h3>
         <form th:action="@{/teacher/folders}" method="post" class="space-y-3">
             <input name="name" type="text" required placeholder="Tên thư mục..." class="form-input">
             <div class="flex justify-end gap-2">
@@ -105,10 +130,10 @@
     </div>
 </div>
 
-<div id="modal-upload-doc" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h3 class="font-semibold text-sm">Tải tài liệu lên</h3>
+<div id="modal-upload-doc" data-modal class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-semibold text-base">Tải tài liệu lên</h3>
             <button type="button" onclick="closeModal('modal-upload-doc')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
         <form th:action="@{/teacher/documents}" method="post" enctype="multipart/form-data" class="space-y-3.5">
@@ -140,8 +165,8 @@
                     </select>
                 </div>
             </div>
-            <label class="flex items-center gap-2 text-xs cursor-pointer">
-                <input type="checkbox" name="isPublic" value="true" checked> Công khai trên kho học liệu
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" name="isPublic" value="true" checked class="w-4 h-4 accent-blue-600"> Công khai trên kho học liệu
             </label>
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeModal('modal-upload-doc')" class="btn btn-secondary">Hủy</button>
@@ -151,11 +176,11 @@
     </div>
 </div>
 
-<!-- Modal: đổi tên thư mục (chỉ có khi đang chọn một thư mục) -->
+<!-- Modal: đổi tên thư mục -->
 <div th:if="${selectedFolderId != null}" id="modal-rename-folder" data-modal
-     class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-sm w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <h3 class="font-semibold text-sm mb-3">Đổi tên thư mục</h3>
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-sm w-full border border-[var(--border-color)] p-6">
+        <h3 class="font-semibold text-base mb-3">Đổi tên thư mục</h3>
         <form th:action="@{/teacher/folders/{id}/rename(id=${selectedFolderId})}" method="post" class="space-y-3">
             <input name="name" type="text" required placeholder="Tên mới..." class="form-input">
             <div class="flex justify-end gap-2">
@@ -166,11 +191,11 @@
     </div>
 </div>
 
-<!-- Modal: sửa tài liệu (dùng chung cho mọi dòng, điền dữ liệu bằng openEditDoc) -->
-<div id="modal-edit-doc" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h3 class="font-semibold text-sm">Sửa tài liệu</h3>
+<!-- Modal: sửa tài liệu -->
+<div id="modal-edit-doc" data-modal class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-semibold text-base">Sửa tài liệu</h3>
             <button type="button" onclick="closeModal('modal-edit-doc')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
         <form id="form-edit-doc" method="post" class="space-y-3.5">
@@ -194,8 +219,8 @@
                     </select>
                 </div>
             </div>
-            <label class="flex items-center gap-2 text-xs cursor-pointer">
-                <input type="checkbox" name="isPublic" value="true"> Công khai trên kho học liệu
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" name="isPublic" value="true" class="w-4 h-4 accent-blue-600"> Công khai trên kho học liệu
             </label>
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeModal('modal-edit-doc')" class="btn btn-secondary">Hủy</button>

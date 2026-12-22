@@ -23,6 +23,12 @@ public class AdminController {
     private final UserRepository userRepo;
     private final SchoolClassRepository classRepo;
     private final CourseRepository courseRepo;
+    private final CourseLessonRepository lessonRepo;
+    private final CourseEnrollmentRepository enrollmentRepo;
+    private final LessonProgressRepository progressRepo;
+    private final LessonDiscussionRepository discussionRepo;
+    private final VideoInteractionRepository interactionRepo;
+    private final VideoInteractionResponseRepository interactionResponseRepo;
     private final ExamRepository examRepo;
     private final ExamAttemptRepository attemptRepo;
     private final HomeworkRepository homeworkRepo;
@@ -191,9 +197,65 @@ public class AdminController {
     }
 
     @PostMapping("/courses/{id}/delete")
+    @Transactional
     public String deleteCourse(@PathVariable Long id, RedirectAttributes ra) {
-        courseRepo.deleteById(id);
-        ra.addFlashAttribute("warningMessage", "Đã xóa khóa học.");
+        Course course = courseRepo.findById(id).orElse(null);
+        if (course == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy khóa học.");
+            return "redirect:/admin/courses";
+        }
+        for (CourseLesson ls : lessonRepo.findByCourseOrderByPositionAsc(course)) {
+            List<VideoInteraction> interactions = interactionRepo.findByLessonOrderByTimestampSecondsAsc(ls);
+            for (VideoInteraction vi : interactions) {
+                interactionResponseRepo.deleteByInteraction(vi);
+            }
+            interactionResponseRepo.flush();
+            if (!interactions.isEmpty()) {
+                interactionRepo.deleteAll(interactions);
+                interactionRepo.flush();
+            }
+            progressRepo.deleteByLesson(ls);
+            discussionRepo.deleteByLesson(ls);
+        }
+        progressRepo.deleteByCourse(course);
+        discussionRepo.deleteByCourse(course);
+        enrollmentRepo.deleteByCourse(course);
+        for (Document doc : docRepo.findAll()) {
+            if (doc.getCourse() != null && doc.getCourse().getId().equals(id)) {
+                doc.setCourse(null);
+                doc.setLesson(null);
+                docRepo.save(doc);
+            }
+        }
+        for (Exam exam : examRepo.findAll()) {
+            if (exam.getCourse() != null && exam.getCourse().getId().equals(id)) {
+                exam.setCourse(null);
+                exam.setLesson(null);
+                examRepo.save(exam);
+            }
+        }
+        for (Homework hw : homeworkRepo.findAll()) {
+            boolean dirty = false;
+            if (hw.getCourse() != null && hw.getCourse().getId().equals(id)) {
+                hw.setCourse(null);
+                dirty = true;
+            }
+            if (hw.getChapter() != null && hw.getChapter().getCourse() != null && hw.getChapter().getCourse().getId().equals(id)) {
+                hw.setChapter(null);
+                dirty = true;
+            }
+            if (hw.getLesson() != null && hw.getLesson().getCourse() != null && hw.getLesson().getCourse().getId().equals(id)) {
+                hw.setLesson(null);
+                dirty = true;
+            }
+            if (dirty) homeworkRepo.save(hw);
+        }
+        progressRepo.flush();
+        discussionRepo.flush();
+        enrollmentRepo.flush();
+        String title = course.getTitle();
+        courseRepo.delete(course);
+        ra.addFlashAttribute("warningMessage", "Đã xóa khóa học \"" + title + "\".");
         return "redirect:/admin/courses";
     }
 
@@ -214,9 +276,21 @@ public class AdminController {
     }
 
     @PostMapping("/exams/{id}/delete")
+    @Transactional
     public String deleteExam(@PathVariable Long id, RedirectAttributes ra) {
-        examRepo.deleteById(id);
-        ra.addFlashAttribute("warningMessage", "Đã xóa đề thi.");
+        Exam exam = examRepo.findById(id).orElse(null);
+        if (exam == null) {
+            ra.addFlashAttribute("errorMessage", "Không tìm thấy đề thi.");
+            return "redirect:/admin/exams";
+        }
+        List<ExamAttempt> attempts = attemptRepo.findByExamOrderByStartTimeDesc(exam);
+        if (!attempts.isEmpty()) {
+            attemptRepo.deleteAll(attempts);
+            attemptRepo.flush();
+        }
+        String title = exam.getTitle();
+        examRepo.delete(exam);
+        ra.addFlashAttribute("warningMessage", "Đã xóa đề thi \"" + title + "\".");
         return "redirect:/admin/exams";
     }
 
@@ -272,6 +346,50 @@ public class AdminController {
                 .active(true)
                 .build());
         ra.addFlashAttribute("successMessage", "Đã thêm mục menu mới.");
+        return "redirect:/admin/menus";
+    }
+
+    @PostMapping("/menus/{id}/update")
+    public String updateMenu(@PathVariable Long id,
+                             @RequestParam String title,
+                             @RequestParam String url,
+                             @RequestParam(defaultValue = "circle") String icon,
+                             @RequestParam(defaultValue = "0") int sortOrder,
+                             @RequestParam String role,
+                             RedirectAttributes ra) {
+        NavMenu m = navMenuRepo.findById(id).orElseThrow();
+        m.setTitle(title.trim());
+        m.setUrl(url.trim());
+        m.setIcon(icon != null && !icon.isBlank() ? icon.trim() : "circle");
+        m.setSortOrder(sortOrder);
+        m.setRole(User.Role.valueOf(role));
+        navMenuRepo.save(m);
+        ra.addFlashAttribute("successMessage", "Đã cập nhật mục menu \"" + m.getTitle() + "\".");
+        return "redirect:/admin/menus";
+    }
+
+    @PostMapping("/menus/{id}/move")
+    @Transactional
+    public String moveMenu(@PathVariable Long id, @RequestParam String direction) {
+        NavMenu target = navMenuRepo.findById(id).orElseThrow();
+        List<NavMenu> sameRole = new java.util.ArrayList<>(
+                navMenuRepo.findAllByOrderByRoleAscSortOrderAsc().stream()
+                        .filter(m -> m.getRole() == target.getRole())
+                        .toList()
+        );
+        int idx = -1;
+        for (int i = 0; i < sameRole.size(); i++) {
+            sameRole.get(i).setSortOrder(i + 1);
+            if (sameRole.get(i).getId().equals(id)) idx = i;
+        }
+        int swapIdx = "up".equalsIgnoreCase(direction) ? idx - 1 : idx + 1;
+        if (idx >= 0 && swapIdx >= 0 && swapIdx < sameRole.size()) {
+            java.util.Collections.swap(sameRole, idx, swapIdx);
+            for (int i = 0; i < sameRole.size(); i++) {
+                sameRole.get(i).setSortOrder(i + 1);
+            }
+            navMenuRepo.saveAll(sameRole);
+        }
         return "redirect:/admin/menus";
     }
 

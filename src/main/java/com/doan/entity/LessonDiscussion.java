@@ -57,4 +57,16 @@ public class LessonDiscussion {
     protected void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
     }
+
+    public String getFormattedTimestamp() {
+        if (videoTimestampSeconds == null || videoTimestampSeconds < 0) return "";
+        int s = videoTimestampSeconds;
+        int h = s / 3600;
+        int m = (s % 3600) / 60;
+        int r = s % 60;
+        if (h > 0) {
+            return String.format("%d:%02d:%02d", h, m, r);
+        }
+        return String.format("%02d:%02d", m, r);
+    }
 }

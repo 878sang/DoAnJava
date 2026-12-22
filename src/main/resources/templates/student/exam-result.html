@@ -1,68 +1,231 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Kết quả bài thi')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
-<div class="flex h-screen w-screen overflow-hidden">
-    <th:block th:replace="~{fragments/sidebar :: sidebar('exams')}"></th:block>
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header th:replace="~{fragments/topbar :: topbar('Kết quả bài thi')}"></header>
-        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-3xl mx-auto space-y-6">
-                <div th:replace="~{fragments/alerts :: alerts}"></div>
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased flex flex-col">
 
-                <div class="p-6 border border-zinc-200 dark:border-zinc-800 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <p class="text-xs text-zinc-500">Kết quả làm bài</p>
-                        <h1 class="text-lg font-semibold mt-0.5" th:text="${exam.title}">Tên đề thi</h1>
-                        <p class="text-xs text-zinc-500 mt-1" th:if="${attempt.cheatWarningCount > 0}">
-                            Số lần cảnh báo chuyển tab: <span class="text-rose-600 font-semibold" th:text="${attempt.cheatWarningCount}">0</span>
-                        </p>
+<th:block th:replace="~{fragments/student-nav :: studentNav('exams')}"></th:block>
+
+<main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+    <div class="space-y-6">
+        <div th:replace="~{fragments/alerts :: alerts}"></div>
+
+                <!-- Thẻ tổng quan điểm số kiểu Azota -->
+                <div class="surface-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                    <div class="flex items-center gap-5">
+                        <!-- Vòng tròn điểm SVG -->
+                        <div class="relative w-24 h-24 shrink-0"
+                             id="score-ring-wrapper"
+                             th:data-score="${attempt.totalScore}"
+                             th:data-max="${attempt.maxPossibleScore}">
+                            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 96 96">
+                                <circle cx="48" cy="48" r="40" stroke-width="8" fill="none"
+                                        class="stroke-slate-100 dark:stroke-zinc-800"></circle>
+                                <circle id="score-ring-progress" cx="48" cy="48" r="40" stroke-width="8" fill="none"
+                                        stroke-linecap="round"
+                                        stroke-dasharray="251.2"
+                                        stroke-dashoffset="251.2"
+                                        class="stroke-blue-600 transition-all duration-700"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                <span class="text-xl font-bold tabular-nums leading-none" th:text="${attempt.totalScore}">0</span>
+                                <span class="text-[11px] text-zinc-400 tabular-nums mt-0.5" th:text="'/ ' + ${attempt.maxPossibleScore}">/ 10</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="badge badge-blue">Kết quả làm bài</span>
+                            <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100 mt-2" th:text="${exam.title}">Tên đề thi</h1>
+                            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1" id="score-percent-text">Đang tính tỷ lệ đạt...</p>
+                            <p class="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1.5 flex items-center gap-1.5"
+                               th:if="${attempt.cheatWarningCount > 0}">
+                                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                                <span>Số lần cảnh báo chuyển tab: <strong th:text="${attempt.cheatWarningCount}">0</strong></span>
+                            </p>
+                        </div>
                     </div>
-                    <div class="text-left sm:text-right">
-                        <p class="text-xs text-zinc-400">Tổng điểm</p>
-                        <p class="text-2xl font-bold tabular-nums">
-                            <span th:text="${attempt.totalScore}">0</span>
-                            <span class="text-sm font-normal text-zinc-400" th:text="'/ ' + ${attempt.maxPossibleScore}">/ 10</span>
-                        </p>
+
+                    <div class="flex flex-wrap sm:flex-col gap-2 shrink-0">
+                        <a th:href="@{/student/exams}" class="btn btn-secondary">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            Danh sách đề
+                        </a>
+                        <a th:href="@{/student/stats}" class="btn btn-primary">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                            Xem lịch sử thi
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 3 ô thống kê nhanh Đúng / Sai / Bỏ trống (nếu showResults = true) -->
+                <div th:if="${exam.showResults}" class="grid grid-cols-3 gap-4">
+                    <div class="surface-card p-4 flex items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">Làm đúng</p>
+                            <p id="stat-correct-count" class="text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">0</p>
+                        </div>
+                    </div>
+                    <div class="surface-card p-4 flex items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="x-circle" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">Làm sai</p>
+                            <p id="stat-wrong-count" class="text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">0</p>
+                        </div>
+                    </div>
+                    <div class="surface-card p-4 flex items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 flex items-center justify-center shrink-0">
+                            <i data-lucide="minus-circle" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">Bỏ trống</p>
+                            <p id="stat-blank-count" class="text-xl font-bold text-slate-700 dark:text-zinc-200 tabular-nums">0</p>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Chi tiết đáp án & lời giải (nếu showResults = true) -->
                 <div th:if="${exam.showResults}" class="space-y-4">
-                    <h2 class="text-sm font-semibold">Chi tiết bài làm &amp; Lời giải</h2>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h2 class="text-base font-semibold text-slate-900 dark:text-zinc-100">Chi tiết bài làm &amp; Lời giải</h2>
+                        <!-- Bộ lọc câu hỏi -->
+                        <div class="flex items-center gap-1.5 bg-[var(--bg-surface)] p-1 rounded-xl border border-[var(--border-color)] self-start">
+                            <button type="button" onclick="filterResultQuestions('all', this)"
+                                    class="result-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition cursor-pointer">
+                                Tất cả
+                            </button>
+                            <button type="button" onclick="filterResultQuestions('wrong', this)"
+                                    class="result-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-[var(--bg-hover)] transition cursor-pointer">
+                                Chỉ xem câu sai / bỏ trống
+                            </button>
+                            <button type="button" onclick="filterResultQuestions('correct', this)"
+                                    class="result-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-[var(--bg-hover)] transition cursor-pointer">
+                                Câu đúng
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="result-empty-filter" class="hidden surface-card py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                        Không có câu hỏi nào thuộc mục lọc này.
+                    </div>
+
                     <div th:each="ans, stat : ${attempt.answers}"
-                         class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2 text-xs">
-                        <div class="flex items-start justify-between gap-2">
-                            <p class="font-medium text-sm" th:text="'Câu ' + ${stat.count} + ': ' + ${ans.question.content}"></p>
-                            <span class="px-2 py-0.5 rounded font-medium shrink-0"
-                                  th:classappend="${ans.achievedScore > 0} ? ' bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : ' bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'"
+                         th:data-status="${ans.achievedScore > 0 ? 'correct' : ((ans.selectedOption == null and (ans.selectedOptionIds == null or ans.selectedOptionIds.isBlank()) and (ans.textAnswer == null or ans.textAnswer.isBlank())) ? 'blank' : 'wrong')}"
+                         class="result-question-card surface-card p-5 space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <p class="font-medium text-base text-slate-900 dark:text-zinc-100 leading-relaxed">
+                                <span class="font-bold text-blue-600 dark:text-blue-400 mr-1" th:text="'Câu ' + ${stat.count} + ':'">Câu 1:</span>
+                                <span th:text="${ans.question.content}">Nội dung câu hỏi</span>
+                            </p>
+                            <span class="badge shrink-0 tabular-nums"
+                                  th:classappend="${ans.achievedScore > 0} ? ' badge-emerald' : ' badge-rose'"
                                   th:text="${ans.achievedScore} + '/' + ${ans.question.score} + ' đ'">0 đ</span>
                         </div>
-                        <div class="space-y-1 pt-1">
-                            <div th:each="opt : ${ans.question.options}" class="flex items-center gap-2">
-                                <span th:if="${opt.correct}" class="text-emerald-600 font-semibold">✓</span>
-                                <span th:unless="${opt.correct}" class="text-zinc-300">•</span>
-                                <span th:text="${opt.content}"
-                                      th:classappend="${opt.correct} ? ' font-semibold text-emerald-700 dark:text-emerald-400' : ''"></span>
-                                <span th:if="${ans.selectedOption != null and ans.selectedOption.id == opt.id}"
-                                      class="text-[11px] text-zinc-400">(Bạn chọn)</span>
+
+                        <div class="space-y-2 pt-1" th:if="${!#lists.isEmpty(ans.question.options)}">
+                            <div th:each="opt : ${ans.question.options}"
+                                 th:with="isChosen=${(ans.selectedOption != null and ans.selectedOption.id == opt.id) or (ans.selectedOptionIds != null and #arrays.contains(#strings.arraySplit(ans.selectedOptionIds, ','), #strings.toString(opt.id)))}"
+                                 class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border text-sm"
+                                 th:classappend="${opt.correct ? ' border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 font-medium' : (isChosen ? ' border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200' : ' border-[var(--border-color)] text-slate-700 dark:text-zinc-300')}">
+                                <div class="flex items-center gap-2.5">
+                                    <i th:if="${opt.correct}" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
+                                    <i th:if="${!opt.correct and isChosen}" data-lucide="x-circle" class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0"></i>
+                                    <span th:if="${!opt.correct and !isChosen}" class="w-4 h-4 inline-flex items-center justify-center text-zinc-400 shrink-0">•</span>
+                                    <span th:text="${opt.content}">Đáp án</span>
+                                </div>
+                                <span th:if="${isChosen}"
+                                      class="text-xs font-semibold shrink-0"
+                                      th:classappend="${opt.correct ? ' text-emerald-700 dark:text-emerald-300' : ' text-rose-700 dark:text-rose-300'}">
+                                    Bạn chọn
+                                </span>
                             </div>
                         </div>
-                        <p th:if="${ans.question.explanation != null and !ans.question.explanation.isBlank()}"
-                           class="mt-2 p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400">
-                            <strong>Giải thích:</strong> <span th:text="${ans.question.explanation}"></span>
-                        </p>
+
+                        <div th:if="${ans.textAnswer != null and !ans.textAnswer.isBlank()}"
+                             class="p-3 rounded-lg bg-[var(--bg-subtle)] text-sm text-slate-700 dark:text-zinc-300">
+                            <strong class="text-xs uppercase tracking-wide text-zinc-500 block mb-1">Câu trả lời của bạn:</strong>
+                            <span th:text="${ans.textAnswer}"></span>
+                        </div>
+
+                        <div th:if="${ans.question.explanation != null and !ans.question.explanation.isBlank()}"
+                             class="mt-2 p-3.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/60 text-sm text-slate-700 dark:text-zinc-300 flex items-start gap-2.5">
+                            <i data-lucide="lightbulb" class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <strong class="text-blue-700 dark:text-blue-300">Giải thích:</strong>
+                                <span th:text="${ans.question.explanation}"></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="flex gap-2">
-                    <a th:href="@{/student/exams}" class="btn btn-secondary">Quay lại danh sách đề</a>
-                    <a th:href="@{/student/stats}" class="btn btn-primary">Xem lịch sử thi</a>
+                <div th:unless="${exam.showResults}" class="surface-card p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                    Giáo viên đang ẩn đáp án chi tiết cho đề thi này. Điểm số của bạn đã được ghi nhận vào hệ thống.
                 </div>
-            </div>
-        </main>
+
     </div>
+</main>
+
+<div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Vòng tròn điểm SVG
+        const ringWrap = document.getElementById('score-ring-wrapper');
+        const ring = document.getElementById('score-ring-progress');
+        const pctText = document.getElementById('score-percent-text');
+        if (ringWrap && ring) {
+            const score = parseFloat(ringWrap.dataset.score) || 0;
+            const max = parseFloat(ringWrap.dataset.max) || 10;
+            const ratio = max > 0 ? Math.max(0, Math.min(1, score / max)) : 0;
+            const pct = Math.round(ratio * 100);
+            const circumference = 251.2;
+            ring.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(1);
+            ring.classList.remove('stroke-blue-600');
+            if (pct >= 80) ring.classList.add('stroke-emerald-500');
+            else if (pct >= 50) ring.classList.add('stroke-blue-600');
+            else ring.classList.add('stroke-rose-500');
+            if (pctText) pctText.textContent = `Đạt ${pct}% tổng điểm bài thi`;
+        }
+
+        // Thống kê Đúng / Sai / Bỏ trống
+        let correct = 0, wrong = 0, blank = 0;
+        document.querySelectorAll('.result-question-card').forEach(card => {
+            const st = card.dataset.status;
+            if (st === 'correct') correct++;
+            else if (st === 'blank') blank++;
+            else wrong++;
+        });
+        const cEl = document.getElementById('stat-correct-count');
+        const wEl = document.getElementById('stat-wrong-count');
+        const bEl = document.getElementById('stat-blank-count');
+        if (cEl) cEl.textContent = correct;
+        if (wEl) wEl.textContent = wrong;
+        if (bEl) bEl.textContent = blank;
+    });
+
+    function filterResultQuestions(mode, btn) {
+        document.querySelectorAll('.result-filter-btn').forEach(b => {
+            b.className = 'result-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-[var(--bg-hover)] transition cursor-pointer';
+        });
+        if (btn) {
+            btn.className = 'result-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition cursor-pointer';
+        }
+        let visible = 0;
+        document.querySelectorAll('.result-question-card').forEach(card => {
+            const st = card.dataset.status;
+            const show = mode === 'all' || (mode === 'correct' && st === 'correct') || (mode === 'wrong' && st !== 'correct');
+            card.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const emptyEl = document.getElementById('result-empty-filter');
+        if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+    }
+</script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

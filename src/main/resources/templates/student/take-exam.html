@@ -4,28 +4,36 @@
 <body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased">
 
 <!-- Thanh trên cố định khi làm bài -->
-<header class="sticky top-0 z-30 h-16 bg-[var(--bg-surface)] border-b border-[var(--border-color)] px-4 sm:px-8 flex items-center justify-between gap-4 shadow-xs">
+<header class="sticky top-0 z-30 h-16 bg-[var(--bg-surface)] border-b border-[var(--border-color)] px-4 sm:px-8 flex items-center justify-between gap-3 shadow-xs">
     <div class="min-w-0">
         <h1 class="font-semibold text-base text-slate-900 dark:text-zinc-100 truncate" th:text="${exam.title}">Tên bài thi</h1>
-        <p class="text-xs text-zinc-500 dark:text-zinc-400" th:text="${questions.size()} + ' câu hỏi'"></p>
+        <div class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+            <span th:text="${questions.size()} + ' câu hỏi'">0 câu hỏi</span>
+            <span id="autosave-status" class="hidden sm:inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <span>•</span>
+                <i data-lucide="cloud-check" class="w-3.5 h-3.5"></i>
+                <span>Đã tự lưu</span>
+            </span>
+        </div>
     </div>
-    <div class="flex items-center gap-3 shrink-0">
+    <div class="flex items-center gap-2.5 shrink-0">
         <div th:if="${exam.strict}" class="hidden sm:flex items-center gap-1.5 badge badge-amber py-1 px-2.5">
             <i data-lucide="shield-alert" class="w-4 h-4"></i>
             <span>Vi phạm: <strong id="cheat-count">0</strong></span>
         </div>
-        <div class="px-3.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-sm font-bold tabular-nums flex items-center gap-1.5">
+        <div id="exam-timer-box"
+             class="px-3.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-sm font-bold tabular-nums flex items-center gap-1.5 transition-colors">
             <i data-lucide="clock" class="w-4 h-4"></i>
             <span id="exam-timer" th:data-minutes="${exam.duration}">30:00</span>
         </div>
         <button type="button" onclick="openSubmitConfirmModal()" class="btn btn-primary">
             <i data-lucide="send" class="w-4 h-4"></i>
-            Nộp bài
+            <span class="hidden sm:inline">Nộp bài</span>
         </button>
     </div>
 </header>
 
-<main class="max-w-6xl mx-auto px-4 sm:px-6 py-7">
+<main class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 pb-24 lg:pb-10">
     <form id="exam-form" th:action="@{/student/attempts/{id}/submit(id=${attempt.id})}" method="post"
           class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
@@ -34,13 +42,25 @@
             <div th:each="q, stat : ${questions}"
                  th:id="'question-card-' + ${stat.count}"
                  th:data-q-index="${stat.count}"
+                 th:data-q-id="${q.id}"
                  class="question-card surface-card p-6 space-y-4 scroll-mt-24">
                 <div class="flex items-start justify-between gap-3">
                     <p class="text-base font-medium leading-relaxed text-slate-900 dark:text-zinc-100">
                         <span class="font-bold text-blue-600 dark:text-blue-400 mr-1.5" th:text="'Câu ' + ${stat.count} + '.'">Câu 1.</span>
                         <span th:text="${q.content}">Nội dung câu hỏi</span>
                     </p>
-                    <span class="badge badge-blue shrink-0 tabular-nums" th:text="${q.score} + ' điểm'">1.0 điểm</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button"
+                                th:id="'flag-btn-' + ${stat.count}"
+                                th:data-q-index="${stat.count}"
+                                onclick="toggleFlag(this.dataset.qIndex)"
+                                title="Đánh dấu câu cần xem lại"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:border-amber-400 hover:text-amber-600 transition cursor-pointer">
+                            <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Xem lại</span>
+                        </button>
+                        <span class="badge badge-blue shrink-0 tabular-nums" th:text="${q.score} + ' điểm'">1.0 điểm</span>
+                    </div>
                 </div>
 
                 <!-- SINGLE_CHOICE -->
@@ -49,7 +69,7 @@
                            class="flex items-center gap-3 p-3.5 rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-hover)] has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/70 dark:has-[:checked]:bg-blue-950/30 cursor-pointer text-sm transition">
                         <input type="radio" th:name="'q_' + ${q.id}" th:value="${opt.id}"
                                th:data-q-index="${stat.count}"
-                               onchange="updateQuestionNav()"
+                               onchange="handleAnswerChange()"
                                class="w-4 h-4 accent-blue-600 shrink-0">
                         <span class="text-slate-800 dark:text-zinc-200 leading-snug" th:text="${opt.content}">Đáp án</span>
                     </label>
@@ -62,7 +82,7 @@
                            class="flex items-center gap-3 p-3.5 rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-hover)] has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/70 dark:has-[:checked]:bg-blue-950/30 cursor-pointer text-sm transition">
                         <input type="checkbox" th:name="'q_' + ${q.id}" th:value="${opt.id}"
                                th:data-q-index="${stat.count}"
-                               onchange="updateQuestionNav()"
+                               onchange="handleAnswerChange()"
                                class="w-4 h-4 accent-blue-600 shrink-0">
                         <span class="text-slate-800 dark:text-zinc-200 leading-snug" th:text="${opt.content}">Đáp án</span>
                     </label>
@@ -72,7 +92,7 @@
                 <div th:if="${q.questionType.name() == 'TEXT'}" class="pt-1">
                     <textarea th:name="'q_' + ${q.id}" rows="3"
                               th:data-q-index="${stat.count}"
-                              oninput="updateQuestionNav()"
+                              oninput="handleAnswerChange()"
                               placeholder="Nhập câu trả lời của bạn..."
                               class="form-input"></textarea>
                 </div>
@@ -86,14 +106,30 @@
             </div>
         </div>
 
-        <!-- CỘT PHẢI (4/12): BẢNG ĐIỀU HƯỚNG CÂU HỎI -->
-        <aside class="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
-            <div class="surface-card p-5 space-y-4">
+        <!-- Backdrop ngăn kéo bảng câu hỏi trên mobile -->
+        <div id="mobile-nav-backdrop"
+             onclick="toggleMobileNav(false)"
+             class="hidden fixed inset-0 bg-black/45 z-40 lg:hidden"></div>
+
+        <!-- CỘT PHẢI (4/12): BẢNG ĐIỀU HƯỚNG CÂU HỎI (Sticky trên Desktop, Bottom-Sheet trên Mobile) -->
+        <aside id="question-nav-panel"
+               class="hidden lg:block lg:col-span-4 lg:sticky lg:top-20 fixed inset-x-0 bottom-0 z-50 lg:z-auto lg:inset-auto p-3 lg:p-0">
+            <div class="surface-card p-5 space-y-4 max-h-[75vh] lg:max-h-none overflow-y-auto custom-scrollbar shadow-2xl lg:shadow-xs rounded-2xl lg:rounded-xl">
                 <div class="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
-                    <h2 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Bảng điều hướng câu hỏi</h2>
-                    <span class="badge badge-blue tabular-nums">
-                        <span id="answered-count">0</span> / <span id="total-questions-count" th:text="${questions.size()}">0</span>
-                    </span>
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-zinc-100">Bảng điều hướng câu hỏi</h2>
+                        <p id="flagged-summary" class="text-xs text-amber-600 dark:text-amber-400 hidden mt-0.5">
+                            Đang gắn cờ xem lại: <strong id="flagged-count">0</strong> câu
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-blue tabular-nums">
+                            <span id="answered-count">0</span> / <span id="total-questions-count" th:text="${questions.size()}">0</span>
+                        </span>
+                        <button type="button" onclick="toggleMobileNav(false)" class="btn-icon lg:hidden" title="Đóng">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Thanh tiến độ làm bài -->
@@ -108,12 +144,13 @@
                             th:id="'nav-q-' + ${stat.count}"
                             th:data-target="'question-card-' + ${stat.count}"
                             onclick="scrollToQuestion(this.dataset.target)"
-                            class="h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-sm font-semibold text-slate-700 dark:text-zinc-300 hover:border-blue-400 transition cursor-pointer tabular-nums"
+                            class="relative h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-sm font-semibold text-slate-700 dark:text-zinc-300 hover:border-blue-400 transition cursor-pointer tabular-nums"
                             th:text="${stat.count}">1</button>
                 </div>
 
-                <div class="pt-3 border-t border-[var(--border-color)] flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                <div class="pt-3 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-600 inline-block"></span> Đã làm</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> Xem lại</span>
                     <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border border-[var(--border-color)] bg-[var(--bg-app)] inline-block"></span> Chưa làm</span>
                 </div>
 
@@ -125,10 +162,27 @@
     </form>
 </main>
 
+<!-- Thanh cố định dưới đáy riêng cho Mobile (mở nhanh Bảng câu hỏi) -->
+<div class="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-[var(--bg-surface)] border-t border-[var(--border-color)] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+    <button type="button" onclick="toggleMobileNav(true)"
+            class="btn btn-secondary flex-1 justify-between">
+        <span class="flex items-center gap-2">
+            <i data-lucide="layout-grid" class="w-4 h-4 text-blue-600"></i>
+            <span>Bảng câu hỏi</span>
+        </span>
+        <span class="badge badge-blue tabular-nums">
+            <span id="mobile-answered-count">0</span>/<span th:text="${questions.size()}">0</span>
+        </span>
+    </button>
+    <button type="button" onclick="openSubmitConfirmModal()" class="btn btn-primary shrink-0">
+        Nộp bài
+    </button>
+</div>
+
 <!-- Modal Xác nhận nộp bài -->
 <div id="modal-submit-exam" data-modal
      onclick="if (event.target === this) closeModal('modal-submit-exam')"
-     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-[60] flex items-center justify-center p-4">
     <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
         <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
             <i data-lucide="send" class="w-5 h-5"></i>
@@ -140,9 +194,12 @@
         <div id="modal-unanswered-warning" class="hidden mt-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium">
             Vẫn còn <span id="modal-unanswered-count">0</span> câu chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài không?
         </div>
+        <div id="modal-flagged-warning" class="hidden mt-2.5 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium">
+            Bạn đang gắn cờ xem lại <span id="modal-flagged-count">0</span> câu hỏi.
+        </div>
         <div class="flex justify-end gap-2 mt-6">
             <button type="button" onclick="closeModal('modal-submit-exam')" class="btn btn-secondary">Tiếp tục làm</button>
-            <button type="button" onclick="document.getElementById('exam-form').submit()" class="btn btn-primary">Xác nhận nộp bài</button>
+            <button type="button" onclick="submitExamForm()" class="btn btn-primary">Xác nhận nộp bài</button>
         </div>
     </div>
 </div>
@@ -151,29 +208,74 @@
     const isStrict = /*[[${exam.strict}]]*/ false;
     const attemptId = /*[[${attempt.id}]]*/ 0;
     const totalQuestions = /*[[${questions.size()}]]*/ 0;
+    const STORAGE_KEY = 'learnx_exam_draft_' + attemptId;
+
     const timerEl = document.getElementById('exam-timer');
+    const timerBox = document.getElementById('exam-timer-box');
     let totalSeconds = (parseInt(timerEl.dataset.minutes, 10) || 30) * 60;
+    const flaggedSet = new Set();
+
+    function toggleMobileNav(open) {
+        const panel = document.getElementById('question-nav-panel');
+        const backdrop = document.getElementById('mobile-nav-backdrop');
+        if (!panel || !backdrop) return;
+        panel.classList.toggle('hidden', !open);
+        backdrop.classList.toggle('hidden', !open);
+    }
 
     function scrollToQuestion(targetId) {
+        toggleMobileNav(false);
         const el = document.getElementById(targetId);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function toggleFlag(idx) {
+        const key = String(idx);
+        if (flaggedSet.has(key)) {
+            flaggedSet.delete(key);
+        } else {
+            flaggedSet.add(key);
+        }
+        updateFlagButtonUI(key);
+        updateQuestionNav();
+        saveDraftToLocal();
+    }
+
+    function updateFlagButtonUI(idx) {
+        const btn = document.getElementById('flag-btn-' + idx);
+        if (!btn) return;
+        if (flaggedSet.has(String(idx))) {
+            btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-700 dark:text-amber-300 transition cursor-pointer';
+        } else {
+            btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:border-amber-400 hover:text-amber-600 transition cursor-pointer';
+        }
+    }
+
+    function handleAnswerChange() {
+        updateQuestionNav();
+        saveDraftToLocal();
     }
 
     function updateQuestionNav() {
         let answered = 0;
         document.querySelectorAll('.question-card').forEach(card => {
-            const idx = card.dataset.qIndex;
+            const idx = String(card.dataset.qIndex);
             const hasChecked = card.querySelector('input[type="radio"]:checked, input[type="checkbox"]:checked') !== null;
             const textarea = card.querySelector('textarea');
             const hasText = textarea !== null && textarea.value.trim().length > 0;
             const isDone = hasChecked || hasText;
+            const isFlagged = flaggedSet.has(idx);
 
             const navBtn = document.getElementById('nav-q-' + idx);
             if (navBtn) {
-                if (isDone) {
-                    navBtn.className = 'h-10 rounded-lg border border-blue-600 bg-blue-600 text-white text-sm font-semibold transition cursor-pointer tabular-nums';
+                if (isFlagged && isDone) {
+                    navBtn.className = 'relative h-10 rounded-lg border-2 border-amber-400 bg-blue-600 text-white text-sm font-semibold transition cursor-pointer tabular-nums';
+                } else if (isFlagged) {
+                    navBtn.className = 'relative h-10 rounded-lg border border-amber-400 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-sm font-semibold transition cursor-pointer tabular-nums';
+                } else if (isDone) {
+                    navBtn.className = 'relative h-10 rounded-lg border border-blue-600 bg-blue-600 text-white text-sm font-semibold transition cursor-pointer tabular-nums';
                 } else {
-                    navBtn.className = 'h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-sm font-semibold text-slate-700 dark:text-zinc-300 hover:border-blue-400 transition cursor-pointer tabular-nums';
+                    navBtn.className = 'relative h-10 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] text-sm font-semibold text-slate-700 dark:text-zinc-300 hover:border-blue-400 transition cursor-pointer tabular-nums';
                 }
             }
             if (isDone) answered++;
@@ -181,6 +283,16 @@
 
         const countEl = document.getElementById('answered-count');
         if (countEl) countEl.textContent = answered;
+        const mobileCountEl = document.getElementById('mobile-answered-count');
+        if (mobileCountEl) mobileCountEl.textContent = answered;
+
+        const flaggedCount = flaggedSet.size;
+        const flaggedSummary = document.getElementById('flagged-summary');
+        const flaggedCountEl = document.getElementById('flagged-count');
+        if (flaggedSummary && flaggedCountEl) {
+            flaggedCountEl.textContent = flaggedCount;
+            flaggedSummary.classList.toggle('hidden', flaggedCount === 0);
+        }
 
         const bar = document.getElementById('exam-progress-bar');
         if (bar && totalQuestions > 0) {
@@ -189,25 +301,107 @@
         return answered;
     }
 
+    function saveDraftToLocal() {
+        try {
+            const answers = {};
+            document.querySelectorAll('.question-card').forEach(card => {
+                const qid = card.dataset.qId;
+                const radios = card.querySelectorAll('input[type="radio"]:checked');
+                const checks = card.querySelectorAll('input[type="checkbox"]:checked');
+                const textarea = card.querySelector('textarea');
+                if (radios.length > 0) {
+                    answers[qid] = { type: 'radio', val: radios[0].value };
+                } else if (checks.length > 0) {
+                    answers[qid] = { type: 'checkbox', vals: Array.from(checks).map(c => c.value) };
+                } else if (textarea && textarea.value.trim().length > 0) {
+                    answers[qid] = { type: 'text', val: textarea.value };
+                }
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                answers: answers,
+                flags: Array.from(flaggedSet),
+                savedAt: Date.now()
+            }));
+            const statusEl = document.getElementById('autosave-status');
+            if (statusEl) statusEl.classList.remove('hidden');
+        } catch (e) { /* ignore quota error */ }
+    }
+
+    function restoreDraftFromLocal() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const draft = JSON.parse(raw);
+            let restoredAny = false;
+            if (draft.answers) {
+                Object.entries(draft.answers).forEach(([qid, item]) => {
+                    const card = document.querySelector(`.question-card[data-q-id="${qid}"]`);
+                    if (!card) return;
+                    if (item.type === 'radio') {
+                        const r = card.querySelector(`input[type="radio"][value="${item.val}"]`);
+                        if (r) { r.checked = true; restoredAny = true; }
+                    } else if (item.type === 'checkbox' && Array.isArray(item.vals)) {
+                        item.vals.forEach(v => {
+                            const c = card.querySelector(`input[type="checkbox"][value="${v}"]`);
+                            if (c) { c.checked = true; restoredAny = true; }
+                        });
+                    } else if (item.type === 'text') {
+                        const t = card.querySelector('textarea');
+                        if (t) { t.value = item.val; restoredAny = true; }
+                    }
+                });
+            }
+            if (Array.isArray(draft.flags)) {
+                draft.flags.forEach(idx => {
+                    flaggedSet.add(String(idx));
+                    updateFlagButtonUI(String(idx));
+                });
+            }
+            updateQuestionNav();
+            if (restoredAny && typeof showToast === 'function') {
+                showToast('Đã khôi phục các đáp án đã lưu trước đó.');
+            }
+        } catch (e) { /* ignore malformed draft */ }
+    }
+
+    function submitExamForm() {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        document.getElementById('exam-form').submit();
+    }
+
     function openSubmitConfirmModal() {
+        toggleMobileNav(false);
         const answered = updateQuestionNav();
         const unanswered = Math.max(0, totalQuestions - answered);
+        const flagged = flaggedSet.size;
         document.getElementById('modal-answered-count').textContent = answered;
         document.getElementById('modal-unanswered-count').textContent = unanswered;
         document.getElementById('modal-unanswered-warning').classList.toggle('hidden', unanswered === 0);
+        document.getElementById('modal-flagged-count').textContent = flagged;
+        document.getElementById('modal-flagged-warning').classList.toggle('hidden', flagged === 0);
         openModal('modal-submit-exam');
+    }
+
+    function updateTimerAppearance() {
+        if (!timerBox) return;
+        if (totalSeconds <= 60) {
+            timerBox.className = 'px-3.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 text-sm font-bold tabular-nums flex items-center gap-1.5 animate-pulse';
+        } else if (totalSeconds <= 300) {
+            timerBox.className = 'px-3.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-sm font-bold tabular-nums flex items-center gap-1.5';
+        }
     }
 
     const interval = setInterval(() => {
         totalSeconds--;
         if (totalSeconds <= 0) {
             clearInterval(interval);
-            document.getElementById('exam-form').submit();
+            submitExamForm();
             return;
         }
         const m = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
         const s = String(totalSeconds % 60).padStart(2, '0');
         timerEl.textContent = `${m}:${s}`;
+        updateTimerAppearance();
     }, 1000);
 
     if (isStrict) {
@@ -223,6 +417,10 @@
             }
         });
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        restoreDraftFromLocal();
+    });
 </script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>

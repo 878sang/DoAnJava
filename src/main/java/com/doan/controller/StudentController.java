@@ -29,6 +29,7 @@ public class StudentController {
     private final CourseEnrollmentRepository enrollmentRepo;
     private final LessonProgressRepository progressRepo;
     private final VideoInteractionRepository interactionRepo;
+    private final VideoInteractionResponseRepository interactionResponseRepo;
     private final LessonDiscussionRepository discussionRepo;
     private final ExamRepository examRepo;
     private final ExamAttemptRepository attemptRepo;
@@ -41,6 +42,20 @@ public class StudentController {
     private User currentUser(HttpSession session) {
         Long id = (Long) session.getAttribute(AuthInterceptor.SESSION_USER_ID);
         return userRepo.findById(id).orElseThrow();
+    }
+
+    /**
+     * Quy tắc hiển thị & ghi danh khóa học cho học sinh:
+     * - Khóa học gắn lớp (schoolClass != null): chỉ học sinh thuộc lớp đó mới được xem & ghi danh.
+     * - Khóa học không gắn lớp (schoolClass == null): mở tự do khi isPublic = true.
+     */
+    private boolean canStudentAccessCourse(User user, Course course) {
+        if (user.getRole() != User.Role.STUDENT) return true;
+        if (course.getSchoolClass() != null) {
+            return course.getSchoolClass().getStudents().stream()
+                    .anyMatch(s -> s.getId().equals(user.getId()));
+        }
+        return course.isPublic();
     }
 
     // ==================== 0. ALIAS REDIRECTS (TƯƠNG THÍCH MENU DB CŨ) ====================
@@ -72,7 +87,9 @@ public class StudentController {
     public String courses(@RequestParam(required = false) String q,
                           HttpSession session, Model model) {
         User student = currentUser(session);
-        List<Course> allCourses = courseRepo.findByStatusOrderByCreatedAtDesc(Course.Status.PUBLISHED);
+        List<Course> allCourses = courseRepo.findByStatusOrderByCreatedAtDesc(Course.Status.PUBLISHED).stream()
+                .filter(c -> canStudentAccessCourse(student, c))
+                .toList();
         if (q != null && !q.isBlank()) {
             String kw = q.trim().toLowerCase();
             allCourses = allCourses.stream()
@@ -87,10 +104,21 @@ public class StudentController {
 
         Map<Long, Integer> progressPercentMap = new HashMap<>();
         for (Course c : allCourses) {
-            int total = c.getTotalLessons();
-            if (total > 0 && enrolledIds.contains(c.getId())) {
-                long done = progressRepo.countByStudentAndCourseAndCompletedTrue(student, c);
-                progressPercentMap.put(c.getId(), (int) Math.round((done * 100.0) / total));
+            List<CourseLesson> cLessons = lessonRepo.findByCourseOrderByPositionAsc(c);
+            if (!cLessons.isEmpty() && enrolledIds.contains(c.getId())) {
+                List<LessonProgress> cProgs = progressRepo.findByStudentAndCourse(student, c);
+                int sumPct = 0;
+                for (CourseLesson ls : cLessons) {
+                    LessonProgress p = cProgs.stream()
+                            .filter(pr -> pr.getLesson().getId().equals(ls.getId()))
+                            .findFirst().orElse(null);
+                    if (p == null) continue;
+                    if (p.isCompleted()) sumPct += 100;
+                    else if (ls.getDurationSeconds() > 0) {
+                        sumPct += Math.min(99, (int) Math.round((p.getLastPositionSeconds() * 100.0) / ls.getDurationSeconds()));
+                    }
+                }
+                progressPercentMap.put(c.getId(), (int) Math.round(sumPct * 1.0 / cLessons.size()));
             } else {
                 progressPercentMap.put(c.getId(), 0);
             }
@@ -103,15 +131,141 @@ public class StudentController {
         return "student/courses";
     }
 
+    @GetMapping("/courses/{id}")
+    @Transactional(readOnly = true)
+    public String courseOverview(@PathVariable Long id, HttpSession session, Model model, RedirectAttributes ra) {
+        User student = currentUser(session);
+        Course course = courseRepo.findById(id).orElseThrow();
+        if (!canStudentAccessCourse(student, course)) {
+            String clsMsg = course.getSchoolClass() != null
+                    ? "Khóa học này chỉ dành cho học sinh thuộc lớp \"" + course.getSchoolClass().getClassName() + "\"."
+                    : "Khóa học này hiện không mở công khai.";
+            ra.addFlashAttribute("errorMessage", clsMsg);
+            return "redirect:/student/courses";
+        }
+        List<CourseLesson> allLessons = lessonRepo.findByCourseOrderByPositionAsc(course);
+        boolean isEnrolled = student.getRole() != User.Role.STUDENT
+                || enrollmentRepo.existsByCourseAndStudent(course, student);
+
+        List<LessonProgress> courseProgress = isEnrolled
+                ? progressRepo.findByStudentAndCourse(student, course)
+                : List.of();
+        Set<Long> completedLessonIds = courseProgress.stream()
+                .filter(LessonProgress::isCompleted)
+                .map(p -> p.getLesson().getId())
+                .collect(Collectors.toSet());
+
+        Map<Long, Integer> lessonPercentMap = new HashMap<>();
+        Map<Long, Integer> lessonInteractionCountMap = new HashMap<>();
+        Map<Long, Integer> lessonAttachmentCountMap = new HashMap<>();
+        int courseViTotal = 0;
+        int courseViAnswered = 0;
+        int courseViCorrect = 0;
+
+        for (CourseLesson ls : allLessons) {
+            int pct = 0;
+            if (completedLessonIds.contains(ls.getId())) {
+                pct = 100;
+            } else if (isEnrolled) {
+                int pos = courseProgress.stream()
+                        .filter(p -> p.getLesson().getId().equals(ls.getId()))
+                        .mapToInt(LessonProgress::getLastPositionSeconds)
+                        .findFirst().orElse(0);
+                pct = ls.getDurationSeconds() > 0
+                        ? Math.min(100, (int) Math.round((pos * 100.0) / ls.getDurationSeconds()))
+                        : 0;
+            }
+            lessonPercentMap.put(ls.getId(), pct);
+
+            int qCount = interactionRepo.findByLessonOrderByTimestampSecondsAsc(ls).size();
+            lessonInteractionCountMap.put(ls.getId(), qCount);
+            courseViTotal += qCount;
+
+            int attCount = docRepo.findByLessonOrderByCreatedAtDesc(ls).size()
+                    + examRepo.findByLessonOrderByCreatedAtDesc(ls).size();
+            lessonAttachmentCountMap.put(ls.getId(), attCount);
+
+            if (isEnrolled && qCount > 0) {
+                List<VideoInteractionResponse> resps = interactionResponseRepo.findByStudentAndInteractionLesson(student, ls);
+                courseViAnswered += resps.size();
+                courseViCorrect += (int) resps.stream().filter(VideoInteractionResponse::isCorrect).count();
+            }
+        }
+
+        // Tìm bài học đang học dở gần nhất (hoặc bài chưa hoàn thành đầu tiên)
+        Long resumeLessonId = null;
+        if (isEnrolled && !allLessons.isEmpty()) {
+            resumeLessonId = courseProgress.stream()
+                    .filter(p -> !p.isCompleted() && p.getLastPositionSeconds() > 0)
+                    .sorted(Comparator.comparing(LessonProgress::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                    .map(p -> p.getLesson().getId())
+                    .findFirst()
+                    .orElse(null);
+            if (resumeLessonId == null) {
+                resumeLessonId = allLessons.stream()
+                        .filter(ls -> !completedLessonIds.contains(ls.getId()))
+                        .map(CourseLesson::getId)
+                        .findFirst()
+                        .orElse(allLessons.get(0).getId());
+            }
+        }
+
+        int courseProgressPercent = allLessons.isEmpty() ? 0
+                : (int) Math.round(lessonPercentMap.values().stream().mapToInt(Integer::intValue).sum() * 1.0 / allLessons.size());
+        double courseViScore10 = courseViTotal > 0
+                ? Math.round((courseViCorrect * 100.0) / courseViTotal) / 10.0
+                : 0.0;
+
+        model.addAttribute("course", course);
+        model.addAttribute("allLessons", allLessons);
+        model.addAttribute("isEnrolled", isEnrolled);
+        model.addAttribute("enrolledCount", enrollmentRepo.countByCourse(course));
+        model.addAttribute("completedLessonIds", completedLessonIds);
+        model.addAttribute("lessonPercentMap", lessonPercentMap);
+        model.addAttribute("lessonInteractionCountMap", lessonInteractionCountMap);
+        model.addAttribute("lessonAttachmentCountMap", lessonAttachmentCountMap);
+        model.addAttribute("courseProgressPercent", courseProgressPercent);
+        model.addAttribute("completedCount", completedLessonIds.size());
+        model.addAttribute("totalLessons", allLessons.size());
+        model.addAttribute("resumeLessonId", resumeLessonId);
+        model.addAttribute("courseViTotal", courseViTotal);
+        model.addAttribute("courseViAnswered", courseViAnswered);
+        model.addAttribute("courseViCorrect", courseViCorrect);
+        model.addAttribute("courseViScore10", String.format("%.1f", courseViScore10));
+        return "student/course-detail";
+    }
+
     @PostMapping("/courses/{id}/enroll")
+    @Transactional
     public String enrollCourse(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         User student = currentUser(session);
         Course course = courseRepo.findById(id).orElseThrow();
+        if (course.getStatus() != Course.Status.PUBLISHED && student.getRole() == User.Role.STUDENT) {
+            ra.addFlashAttribute("errorMessage", "Khóa học này hiện chưa được xuất bản.");
+            return "redirect:/student/courses";
+        }
+        if (!canStudentAccessCourse(student, course)) {
+            String clsMsg = course.getSchoolClass() != null
+                    ? "Bạn không thuộc lớp \"" + course.getSchoolClass().getClassName() + "\" nên không thể ghi danh khóa học này."
+                    : "Khóa học này hiện không mở công khai để tự ghi danh.";
+            ra.addFlashAttribute("errorMessage", clsMsg);
+            return "redirect:/student/courses";
+        }
         if (!enrollmentRepo.existsByCourseAndStudent(course, student)) {
             enrollmentRepo.save(CourseEnrollment.builder().course(course).student(student).build());
             ra.addFlashAttribute("successMessage", "Đã ghi danh khóa học \"" + course.getTitle() + "\".");
         }
         return "redirect:/student/courses/" + id + "/learn";
+    }
+
+    @PostMapping("/courses/{id}/leave")
+    @Transactional
+    public String leaveCourse(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        User student = currentUser(session);
+        Course course = courseRepo.findById(id).orElseThrow();
+        enrollmentRepo.findByCourseAndStudent(course, student).ifPresent(enrollmentRepo::delete);
+        ra.addFlashAttribute("infoMessage", "Bạn đã rời khỏi khóa học \"" + course.getTitle() + "\".");
+        return "redirect:/student/courses/" + id;
     }
 
     @GetMapping("/courses/{id}/learn")
@@ -122,10 +276,16 @@ public class StudentController {
         User student = currentUser(session);
         Course course = courseRepo.findById(id).orElseThrow();
 
-        if (student.getRole() == User.Role.STUDENT
-                && !enrollmentRepo.existsByCourseAndStudent(course, student)) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn chưa ghi danh khóa học này.");
+        if (student.getRole() == User.Role.STUDENT) {
+            if (!canStudentAccessCourse(student, course)) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "Bạn không thuộc lớp học được cấp quyền truy cập khóa học này.");
+            }
+            if (!enrollmentRepo.existsByCourseAndStudent(course, student)) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN, "Bạn chưa ghi danh khóa học này.");
+            }
         }
 
         List<CourseLesson> allLessons = lessonRepo.findByCourseOrderByPositionAsc(course);
@@ -148,9 +308,55 @@ public class StudentController {
                 .mapToInt(LessonProgress::getLastPositionSeconds)
                 .findFirst().orElse(0);
 
+        Map<Long, Integer> lessonPercentMap = new HashMap<>();
+        Map<Long, Integer> lessonInteractionCountMap = new HashMap<>();
+        for (CourseLesson ls : allLessons) {
+            int pct;
+            if (completedLessonIds.contains(ls.getId())) {
+                pct = 100;
+            } else {
+                int pos = courseProgress.stream()
+                        .filter(p -> p.getLesson().getId().equals(ls.getId()))
+                        .mapToInt(LessonProgress::getLastPositionSeconds)
+                        .findFirst().orElse(0);
+                pct = ls.getDurationSeconds() > 0 ? Math.min(100, (int) Math.round((pos * 100.0) / ls.getDurationSeconds())) : 0;
+            }
+            lessonPercentMap.put(ls.getId(), pct);
+            lessonInteractionCountMap.put(ls.getId(), interactionRepo.findByLessonOrderByTimestampSecondsAsc(ls).size());
+        }
+
         List<VideoInteraction> interactions = activeLesson != null
                 ? interactionRepo.findByLessonOrderByTimestampSecondsAsc(activeLesson)
                 : List.of();
+
+        Map<Long, VideoInteractionResponse> interactionResponseMap = new HashMap<>();
+        if (activeLesson != null) {
+            for (VideoInteractionResponse r : interactionResponseRepo.findByStudentAndInteractionLesson(student, activeLesson)) {
+                interactionResponseMap.put(r.getInteraction().getId(), r);
+            }
+        }
+        int viTotal = interactions.size();
+        int viAnswered = interactionResponseMap.size();
+        long viCorrect = interactionResponseMap.values().stream().filter(VideoInteractionResponse::isCorrect).count();
+        double viScore10 = viTotal > 0 ? Math.round((viCorrect * 100.0) / viTotal) / 10.0 : 0.0;
+
+        CourseLesson prevLesson = null;
+        CourseLesson nextLesson = null;
+        if (activeLesson != null) {
+            for (int i = 0; i < allLessons.size(); i++) {
+                if (allLessons.get(i).getId().equals(activeLesson.getId())) {
+                    if (i > 0) prevLesson = allLessons.get(i - 1);
+                    if (i + 1 < allLessons.size()) nextLesson = allLessons.get(i + 1);
+                    break;
+                }
+            }
+        }
+        int courseProgressPercent = allLessons.isEmpty() ? 0
+                : (int) Math.round(lessonPercentMap.values().stream().mapToInt(Integer::intValue).sum() * 1.0 / allLessons.size());
+        boolean effectivePreventSkip = activeLesson != null
+                && activeLesson.isPreventSkip()
+                && !completedLessonIds.contains(activeLesson.getId());
+        model.addAttribute("effectivePreventSkip", effectivePreventSkip);
 
         List<LessonDiscussion> discussions = activeLesson != null
                 ? discussionRepo.findByLessonAndParentIsNullOrderByPinnedDescCreatedAtDesc(activeLesson)
@@ -166,9 +372,19 @@ public class StudentController {
 
         model.addAttribute("course", course);
         model.addAttribute("activeLesson", activeLesson);
+        model.addAttribute("prevLesson", prevLesson);
+        model.addAttribute("nextLesson", nextLesson);
+        model.addAttribute("courseProgressPercent", courseProgressPercent);
         model.addAttribute("completedLessonIds", completedLessonIds);
+        model.addAttribute("lessonPercentMap", lessonPercentMap);
+        model.addAttribute("lessonInteractionCountMap", lessonInteractionCountMap);
         model.addAttribute("activePosition", activePosition);
         model.addAttribute("interactions", interactions);
+        model.addAttribute("interactionResponseMap", interactionResponseMap);
+        model.addAttribute("viTotal", viTotal);
+        model.addAttribute("viAnswered", viAnswered);
+        model.addAttribute("viCorrect", viCorrect);
+        model.addAttribute("viScore10", String.format("%.1f", viScore10));
         model.addAttribute("discussions", discussions);
         model.addAttribute("lessonDocs", lessonDocs);
         model.addAttribute("lessonExams", lessonExams);
@@ -196,8 +412,17 @@ public class StudentController {
             attemptCountMap.put(e.getId(), attemptRepo.countByExamAndStudentAndStatusNot(e, student, ExamAttempt.Status.DOING));
         }
 
+        List<ExamAttempt> myCompletedAttempts = attemptRepo.findByStudentOrderByStartTimeDesc(student).stream()
+                .filter(a -> a.getStatus() != ExamAttempt.Status.DOING)
+                .toList();
+        Map<Long, ExamAttempt> latestAttemptMap = new HashMap<>();
+        for (ExamAttempt a : myCompletedAttempts) {
+            latestAttemptMap.putIfAbsent(a.getExam().getId(), a);
+        }
+
         model.addAttribute("exams", exams);
         model.addAttribute("attemptCountMap", attemptCountMap);
+        model.addAttribute("latestAttemptMap", latestAttemptMap);
         model.addAttribute("selectedType", type != null ? type : "ALL");
         return "student/exams";
     }
@@ -232,7 +457,7 @@ public class StudentController {
             return "redirect:/student/exams";
         }
 
-        double maxPossible = exam.getQuestions().stream().mapToDouble(Question::getScore).sum();
+        double maxPossible = Math.round(exam.getQuestions().stream().mapToDouble(Question::getScore).sum() * 100.0) / 100.0;
         ExamAttempt attempt = attemptRepo.save(ExamAttempt.builder()
                 .exam(exam)
                 .student(student)
@@ -323,7 +548,7 @@ public class StudentController {
             attempt.getAnswers().add(ans);
         }
 
-        attempt.setTotalScore(totalScore);
+        attempt.setTotalScore(Math.round(totalScore * 100.0) / 100.0);
         attempt.setSubmitTime(LocalDateTime.now());
         attempt.setStatus(ExamAttempt.Status.GRADED);
         attemptRepo.save(attempt);

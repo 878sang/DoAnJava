@@ -1,82 +1,148 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Quản lý Menu điều hướng')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('menus')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header th:replace="~{fragments/topbar :: topbar('Menu điều hướng')}"></header>
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-5xl mx-auto space-y-5">
+            <div class="max-w-6xl mx-auto space-y-5">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                <!-- Header -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[var(--border-color)]">
                     <div>
-                        <h1 class="text-lg font-semibold">Menu điều hướng động (Menu Builder)</h1>
-                        <p class="text-xs text-zinc-500 mt-0.5">Tùy chỉnh thanh điều hướng hiển thị cho Học sinh và Giáo viên.</p>
+                        <h1 class="text-xl font-bold text-slate-900 dark:text-zinc-100">Menu điều hướng động (Menu Builder)</h1>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tùy chỉnh, sắp xếp thứ tự, ẩn/hiện và chọn biểu tượng thanh điều hướng cho Học sinh và Giáo viên.</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <form th:action="@{/admin/menus/reset}" method="post" onsubmit="return confirm('Khôi phục toàn bộ menu về mặc định?')">
-                            <button type="submit" class="btn btn-secondary text-xs">Khôi phục mặc định</button>
+                            <button type="submit" class="btn btn-secondary text-xs py-2 px-3">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                Khôi phục mặc định
+                            </button>
                         </form>
-                        <button type="button" onclick="openModal('modal-create-menu')" class="btn btn-primary text-xs">+ Thêm mục menu</button>
+                        <button type="button" onclick="openModal('modal-create-menu')" class="btn btn-primary text-xs py-2 px-4">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            Thêm mục menu
+                        </button>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
+                <!-- Bộ lọc theo vai trò -->
+                <div class="surface-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-1.5 bg-[var(--bg-app)] p-1 rounded-xl border border-[var(--border-color)]">
+                        <button type="button" onclick="filterMenuRole('ALL', this)" class="menu-role-chip px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white cursor-pointer transition">Tất cả</button>
+                        <button type="button" onclick="filterMenuRole('STUDENT', this)" class="menu-role-chip px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] cursor-pointer transition">Học sinh</button>
+                        <button type="button" onclick="filterMenuRole('TEACHER', this)" class="menu-role-chip px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] cursor-pointer transition">Giáo viên</button>
+                    </div>
+                    <span class="text-xs text-zinc-500">Dùng nút <strong>↑ / ↓</strong> để đổi thứ tự hiển thị trực tiếp trong từng vai trò.</span>
+                </div>
+
+                <div class="overflow-x-auto surface-card">
                     <table class="data-table w-full text-left border-collapse">
                         <thead>
                             <tr>
-                                <th class="py-2.5 px-3">Vai trò</th>
-                                <th class="py-2.5 px-3">Thứ tự</th>
-                                <th class="py-2.5 px-3">Tiêu đề</th>
-                                <th class="py-2.5 px-3">Đường dẫn URL</th>
-                                <th class="py-2.5 px-3">Icon</th>
-                                <th class="py-2.5 px-3">Trạng thái</th>
-                                <th class="py-2.5 px-3 text-right">Thao tác</th>
+                                <th>Vai trò</th>
+                                <th class="text-center">Thứ tự</th>
+                                <th>Mục điều hướng</th>
+                                <th>Đường dẫn URL</th>
+                                <th>Trạng thái</th>
+                                <th class="text-right">Thao tác</th>
                             </tr>
                         </thead>
-                        <tbody class="text-xs">
-                            <tr th:each="m : ${menus}">
-                                <td class="py-2.5 px-3 font-semibold" th:text="${m.role}">STUDENT</td>
-                                <td class="py-2.5 px-3 tabular-nums" th:text="${m.sortOrder}">0</td>
-                                <td class="py-2.5 px-3 font-medium" th:text="${m.title}">Mục</td>
-                                <td class="py-2.5 px-3 font-mono text-zinc-500" th:text="${m.url}">/url</td>
-                                <td class="py-2.5 px-3 font-mono text-zinc-500" th:text="${m.icon}">circle</td>
-                                <td class="py-2.5 px-3">
-                                    <span th:if="${m.active}" class="text-emerald-600 font-medium">Hiển thị</span>
-                                    <span th:unless="${m.active}" class="text-zinc-400">Đang ẩn</span>
+                        <tbody class="text-sm">
+                            <tr th:if="${#lists.isEmpty(menus)}">
+                                <td colspan="6" class="py-10 text-center text-zinc-500">Chưa có mục menu nào. Bấm "Khôi phục mặc định" để tạo nhanh.</td>
+                            </tr>
+                            <tr th:each="m : ${menus}" class="menu-row" th:data-role="${m.role.name()}">
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${m.role.name() == 'TEACHER' ? ' badge-purple' : ' badge-blue'}"
+                                          th:text="${m.role.name() == 'TEACHER' ? 'Giáo viên' : 'Học sinh'}">Học sinh</span>
                                 </td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
-                                    <form th:action="@{/admin/menus/{id}/toggle(id=${m.id})}" method="post" class="inline">
-                                        <button type="submit" class="btn btn-secondary text-xs py-1 px-2" th:text="${m.active ? 'Ẩn' : 'Hiện'}"></button>
-                                    </form>
-                                    <form th:action="@{/admin/menus/{id}/delete(id=${m.id})}" method="post" class="inline">
-                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
-                                    </form>
+                                <td class="text-center">
+                                    <div class="inline-flex items-center gap-1">
+                                        <span class="font-bold tabular-nums w-6 text-center" th:text="${m.sortOrder}">1</span>
+                                        <form th:action="@{/admin/menus/{id}/move(id=${m.id})}" method="post" class="inline">
+                                            <input type="hidden" name="direction" value="up">
+                                            <button type="submit" title="Đẩy lên" class="p-1 rounded hover:bg-[var(--bg-hover)] text-zinc-400 hover:text-blue-600 cursor-pointer">
+                                                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </form>
+                                        <form th:action="@{/admin/menus/{id}/move(id=${m.id})}" method="post" class="inline">
+                                            <input type="hidden" name="direction" value="down">
+                                            <button type="submit" title="Đẩy xuống" class="p-1 rounded hover:bg-[var(--bg-hover)] text-zinc-400 hover:text-blue-600 cursor-pointer">
+                                                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                            <i th:attr="data-lucide=${m.icon}" class="w-4 h-4"></i>
+                                        </span>
+                                        <div>
+                                            <p class="font-semibold text-slate-900 dark:text-zinc-100" th:text="${m.title}">Mục</p>
+                                            <p class="text-[11px] font-mono text-zinc-400" th:text="${m.icon}">circle</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <a th:href="@{${m.url}}" class="font-mono text-xs text-blue-600 dark:text-blue-400 hover:underline" th:text="${m.url}">/url</a>
+                                </td>
+                                <td>
+                                    <span th:if="${m.active}" class="badge badge-emerald">Hiển thị</span>
+                                    <span th:unless="${m.active}" class="badge bg-slate-100 dark:bg-zinc-800 text-zinc-500">Đang ẩn</span>
+                                </td>
+                                <td class="text-right">
+                                    <div class="inline-flex items-center gap-1.5 justify-end">
+                                        <button type="button"
+                                                th:data-id="${m.id}"
+                                                th:data-role="${m.role.name()}"
+                                                th:data-order="${m.sortOrder}"
+                                                th:data-title="${m.title}"
+                                                th:data-url="${m.url}"
+                                                th:data-icon="${m.icon}"
+                                                onclick="openEditMenuModal(this)"
+                                                class="btn btn-secondary text-xs py-1 px-2.5">Sửa</button>
+                                        <form th:action="@{/admin/menus/{id}/toggle(id=${m.id})}" method="post" class="inline">
+                                            <button type="submit" class="btn btn-secondary text-xs py-1 px-2.5" th:text="${m.active ? 'Ẩn' : 'Hiện'}"></button>
+                                        </form>
+                                        <form th:action="@{/admin/menus/{id}/delete(id=${m.id})}" method="post" class="inline" onsubmit="return confirm('Xóa mục menu này?')">
+                                            <button type="submit" class="btn btn-danger text-xs py-1 px-2.5">Xóa</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+
+                <footer th:replace="~{fragments/footer :: footer}"></footer>
             </div>
         </main>
     </div>
 </div>
 
-<div id="modal-create-menu" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h3 class="font-semibold text-sm">Thêm mục menu mới</h3>
+<!-- Modal Thêm mục menu mới -->
+<div id="modal-create-menu" data-modal
+     onclick="if (event.target === this) closeModal('modal-create-menu')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-bold text-base">Thêm mục menu mới</h3>
             <button type="button" onclick="closeModal('modal-create-menu')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <form th:action="@{/admin/menus}" method="post" class="space-y-3.5">
+        <form th:action="@{/admin/menus}" method="post" class="space-y-4">
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="form-label">Vai trò áp dụng</label>
                     <select name="role" class="form-input">
-                        <option value="STUDENT">Học sinh (STUDENT)</option>
-                        <option value="TEACHER">Giáo viên (TEACHER)</option>
+                        <option value="STUDENT">Học sinh</option>
+                        <option value="TEACHER">Giáo viên</option>
                     </select>
                 </div>
                 <div>
@@ -85,16 +151,24 @@
                 </div>
             </div>
             <div>
-                <label class="form-label">Tiêu đề hiển thị</label>
+                <label class="form-label">Tiêu đề hiển thị <span class="text-rose-500">*</span></label>
                 <input name="title" type="text" required placeholder="VD: Thư viện đề cương" class="form-input">
             </div>
             <div>
-                <label class="form-label">Đường dẫn URL</label>
-                <input name="url" type="text" required placeholder="VD: /student/documents" class="form-input">
+                <label class="form-label">Đường dẫn URL <span class="text-rose-500">*</span></label>
+                <input name="url" type="text" required placeholder="VD: /student/documents" class="form-input font-mono text-sm">
             </div>
-            <div>
+            <div class="space-y-2">
                 <label class="form-label">Tên Lucide Icon</label>
-                <input name="icon" type="text" value="book-open" placeholder="VD: book-open, bell, star..." class="form-input">
+                <input id="create-menu-icon" name="icon" type="text" value="book-open" placeholder="VD: book-open, bell, star..." class="form-input font-mono text-sm">
+                <div class="flex flex-wrap gap-1.5 text-[11px]">
+                    <button type="button" onclick="document.getElementById('create-menu-icon').value='layout-dashboard'" class="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] hover:border-blue-400 cursor-pointer">layout-dashboard</button>
+                    <button type="button" onclick="document.getElementById('create-menu-icon').value='play-square'" class="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] hover:border-blue-400 cursor-pointer">play-square</button>
+                    <button type="button" onclick="document.getElementById('create-menu-icon').value='file-check-2'" class="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] hover:border-blue-400 cursor-pointer">file-check-2</button>
+                    <button type="button" onclick="document.getElementById('create-menu-icon').value='clipboard-list'" class="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] hover:border-blue-400 cursor-pointer">clipboard-list</button>
+                    <button type="button" onclick="document.getElementById('create-menu-icon').value='book-open'" class="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] hover:border-blue-400 cursor-pointer">book-open</button>
+                    <button type="button" onclick="document.getElementById('create-menu-icon').value='school'" class="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] hover:border-blue-400 cursor-pointer">school</button>
+                </div>
             </div>
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeModal('modal-create-menu')" class="btn btn-secondary">Hủy</button>
@@ -104,6 +178,71 @@
     </div>
 </div>
 
+<!-- Modal Chỉnh sửa mục menu -->
+<div id="modal-edit-menu" data-modal
+     onclick="if (event.target === this) closeModal('modal-edit-menu')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-bold text-base">Chỉnh sửa mục menu</h3>
+            <button type="button" onclick="closeModal('modal-edit-menu')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="form-edit-menu" method="post" class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="form-label">Vai trò áp dụng</label>
+                    <select id="edit-menu-role" name="role" class="form-input">
+                        <option value="STUDENT">Học sinh</option>
+                        <option value="TEACHER">Giáo viên</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Thứ tự sắp xếp</label>
+                    <input id="edit-menu-order" name="sortOrder" type="number" class="form-input">
+                </div>
+            </div>
+            <div>
+                <label class="form-label">Tiêu đề hiển thị <span class="text-rose-500">*</span></label>
+                <input id="edit-menu-title" name="title" type="text" required class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Đường dẫn URL <span class="text-rose-500">*</span></label>
+                <input id="edit-menu-url" name="url" type="text" required class="form-input font-mono text-sm">
+            </div>
+            <div>
+                <label class="form-label">Tên Lucide Icon</label>
+                <input id="edit-menu-icon" name="icon" type="text" class="form-input font-mono text-sm">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('modal-edit-menu')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function filterMenuRole(role, btn) {
+        document.querySelectorAll('.menu-role-chip').forEach(b => {
+            b.className = 'menu-role-chip px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] cursor-pointer transition';
+        });
+        if (btn) btn.className = 'menu-role-chip px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white cursor-pointer transition';
+        document.querySelectorAll('.menu-row').forEach(row => {
+            row.classList.toggle('hidden', role !== 'ALL' && row.dataset.role !== role);
+        });
+    }
+
+    function openEditMenuModal(btn) {
+        const form = document.getElementById('form-edit-menu');
+        if (form) form.action = `/admin/menus/${btn.dataset.id}/update`;
+        document.getElementById('edit-menu-role').value = btn.dataset.role || 'STUDENT';
+        document.getElementById('edit-menu-order').value = btn.dataset.order || '0';
+        document.getElementById('edit-menu-title').value = btn.dataset.title || '';
+        document.getElementById('edit-menu-url').value = btn.dataset.url || '';
+        document.getElementById('edit-menu-icon').value = btn.dataset.icon || 'circle';
+        openModal('modal-edit-menu');
+    }
+</script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

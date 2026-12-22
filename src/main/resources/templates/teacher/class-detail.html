@@ -10,7 +10,7 @@
             <div class="max-w-6xl mx-auto space-y-6">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-color)]">
                     <div>
                         <a th:href="@{/teacher/classes}" class="text-xs text-zinc-500 hover:underline">← Danh sách lớp học</a>
                         <h1 class="text-lg font-semibold mt-0.5" th:text="${schoolClass.className}">Lớp học</h1>
@@ -23,7 +23,7 @@
 
                 <!-- Sửa thông tin lớp -->
                 <form th:action="@{/teacher/classes/{id}/update(id=${schoolClass.id})}" method="post"
-                      class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                      class="p-4 surface-card grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                     <div class="sm:col-span-6">
                         <label class="form-label">Tên lớp <span class="text-rose-500">*</span></label>
                         <input name="className" type="text" required minlength="2" maxlength="80" th:value="${schoolClass.className}" class="form-input">
@@ -36,7 +36,7 @@
                 </form>
 
                 <!-- Danh sách học sinh trong lớp -->
-                <div class="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
+                <div class="surface-card overflow-hidden">
                     <div class="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
                         <h2 class="text-sm font-semibold" th:text="'Danh sách học sinh (' + ${schoolClass.students.size()} + ')'">Học sinh</h2>
                     </div>
@@ -70,13 +70,13 @@
 
                 <!-- Đề thi & Bài tập của lớp -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2 text-xs">
+                    <div class="p-4 surface-card space-y-2 text-xs">
                         <h3 class="font-semibold text-sm">Đề thi của lớp</h3>
                         <div th:if="${#lists.isEmpty(classExams)}" class="text-zinc-400">Chưa có đề thi nào.</div>
                         <a th:each="e : ${classExams}" th:href="@{/teacher/exams/{id}(id=${e.id})}"
                            class="block py-1.5 border-b border-zinc-100 dark:border-zinc-800 hover:text-blue-600" th:text="${e.title}"></a>
                     </div>
-                    <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg space-y-2 text-xs">
+                    <div class="p-4 surface-card space-y-2 text-xs">
                         <h3 class="font-semibold text-sm">Bài tập của lớp</h3>
                         <div th:if="${#lists.isEmpty(classHomeworks)}" class="text-zinc-400">Chưa có bài tập nào.</div>
                         <a th:each="h : ${classHomeworks}" th:href="@{/teacher/homeworks/{id}(id=${h.id})}"

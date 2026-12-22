@@ -4,11 +4,11 @@
 -- Mật khẩu mặc định của tất cả tài khoản mẫu: 123456
 -- ==========================================================================
 
-CREATE DATABASE IF NOT EXISTS `online_exam_db`
+CREATE DATABASE IF NOT EXISTS `learnx_db`
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE `online_exam_db`;
+USE `learnx_db`;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;

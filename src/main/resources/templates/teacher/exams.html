@@ -1,56 +1,225 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Quản lý Đề thi')}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<head th:replace="~{fragments/head :: head('Quản lý Đề thi & Ôn luyện')}"></head>
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('exams')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header th:replace="~{fragments/topbar :: topbar('Đề thi & Ôn luyện')}"></header>
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-6xl mx-auto">
+            <div class="max-w-6xl mx-auto space-y-6">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/80 dark:border-zinc-800">
+                <!-- Header với 2 nút mở thẳng Trình soạn thảo 2 cột (chuẩn DoAnChuyenNghanh) -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[var(--border-color)]">
                     <div>
-                        <h1 class="text-lg font-semibold">Đề thi &amp; Đề ôn luyện</h1>
-                        <p class="text-xs text-zinc-500 mt-0.5">Tạo đề thi trắc nghiệm, nhập nhanh từ Word, nhân bản đề và xem thống kê điểm.</p>
+                        <h1 class="text-xl font-bold text-slate-900 dark:text-zinc-100">Đề thi &amp; Đề ôn luyện</h1>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Soạn đề kiểm tra chính thức, đề ôn luyện, nhập hàng loạt từ Word (.docx), nhân bản và theo dõi phổ điểm.</p>
                     </div>
-                    <button type="button" onclick="openModal('modal-create-exam')" class="btn btn-primary">+ Tạo đề mới</button>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <a th:href="@{/teacher/exams/new(type='PRACTICE')}" class="btn btn-secondary">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i>
+                            Tạo đề ôn luyện
+                        </a>
+                        <a th:href="@{/teacher/exams/new(type='EXAM')}" class="btn btn-primary">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            Tạo đề thi mới
+                        </a>
+                    </div>
                 </div>
 
-                <div class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-lg">
-                    <table class="data-table w-full text-left border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="py-2.5 px-3">Tiêu đề</th>
-                                <th class="py-2.5 px-3">Loại</th>
-                                <th class="py-2.5 px-3">Trạng thái</th>
-                                <th class="py-2.5 px-3 text-right">Thời gian</th>
-                                <th class="py-2.5 px-3 text-right">Số câu</th>
-                                <th class="py-2.5 px-3 text-right">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody class="text-[13px]">
-                            <tr th:each="e : ${exams}">
-                                <td class="py-2.5 px-3 font-medium">
-                                    <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="hover:underline" th:text="${e.title}">Đề thi</a>
-                                </td>
-                                <td class="py-2.5 px-3 text-xs text-zinc-500" th:text="${e.type.name() == 'EXAM' ? 'Kiểm tra' : 'Ôn luyện'}">EXAM</td>
-                                <td class="py-2.5 px-3 text-xs" th:text="${e.status}">PUBLISHED</td>
-                                <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${e.duration} + ' phút'">30 phút</td>
-                                <td class="py-2.5 px-3 text-right text-xs tabular-nums" th:text="${e.questions.size()}">0</td>
-                                <td class="py-2.5 px-3 text-right space-x-1">
-                                    <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="btn btn-secondary text-xs py-1 px-2">Biên tập &amp; Điểm</a>
-                                    <form th:action="@{/teacher/exams/{id}/duplicate(id=${e.id})}" method="post" class="inline">
-                                        <button type="submit" class="btn btn-secondary text-xs py-1 px-2">Nhân bản</button>
-                                    </form>
-                                    <form th:action="@{/teacher/exams/{id}/delete(id=${e.id})}" method="post" class="inline" onsubmit="return confirm('Xóa đề thi này?')">
-                                        <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <!-- Thanh công cụ tìm kiếm, lọc lớp, loại đề, trạng thái & chuyển Dạng thẻ/Dạng bảng -->
+                <div th:if="${!#lists.isEmpty(exams)}" class="surface-card p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                        <div class="relative flex-1 min-w-[200px] max-w-xs">
+                            <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input id="exam-search-input" type="text" oninput="filterTeacherExams()"
+                                   placeholder="Tìm tên đề thi..."
+                                   class="form-input pl-9 py-2 text-sm w-full">
+                        </div>
+
+                        <select id="exam-class-filter" onchange="filterTeacherExams()" class="form-input py-2 text-sm w-44">
+                            <option value="ALL">Tất cả lớp học</option>
+                            <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"></option>
+                        </select>
+
+                        <select id="exam-status-filter" onchange="filterTeacherExams()" class="form-input py-2 text-sm w-36">
+                            <option value="ALL">Mọi trạng thái</option>
+                            <option value="PUBLISHED">Đang mở</option>
+                            <option value="DRAFT">Bản nháp</option>
+                            <option value="CLOSED">Đã đóng</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Chip lọc loại đề -->
+                        <div class="flex items-center gap-1 bg-[var(--bg-app)] p-1 rounded-xl border border-[var(--border-color)]">
+                            <button type="button" onclick="setExamTypeFilter('ALL', this)"
+                                    class="exam-type-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition cursor-pointer">
+                                Tất cả
+                            </button>
+                            <button type="button" onclick="setExamTypeFilter('EXAM', this)"
+                                    class="exam-type-chip px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer">
+                                Kiểm tra
+                            </button>
+                            <button type="button" onclick="setExamTypeFilter('PRACTICE', this)"
+                                    class="exam-type-chip px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer">
+                                Ôn luyện
+                            </button>
+                        </div>
+
+                        <!-- Chuyển chế độ Grid / List -->
+                        <div class="flex items-center gap-1 bg-[var(--bg-app)] p-1 rounded-xl border border-[var(--border-color)]">
+                            <button type="button" id="btn-view-grid" onclick="setExamViewMode('grid')" title="Dạng thẻ"
+                                    class="p-1.5 rounded-lg bg-blue-600 text-white transition cursor-pointer">
+                                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" id="btn-view-list" onclick="setExamViewMode('list')" title="Dạng bảng"
+                                    class="p-1.5 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer">
+                                <i data-lucide="list" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${#lists.isEmpty(exams)}" class="surface-card py-16 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="file-check-2" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-base font-semibold text-slate-900 dark:text-zinc-100">Chưa có đề thi hoặc đề ôn luyện nào</p>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Bấm "Tạo đề thi mới" hoặc "Tạo đề ôn luyện" để mở trình soạn thảo 2 cột trực quan.</p>
+                </div>
+
+                <div id="exam-filter-empty" class="hidden surface-card py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                    Không có đề thi nào khớp với bộ lọc hiện tại.
+                </div>
+
+                <!-- CHẾ ĐỘ 1: DẠNG THẺ (GRID VIEW) -->
+                <div id="exams-grid-view" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" th:if="${!#lists.isEmpty(exams)}">
+                    <article th:each="e : ${exams}"
+                             th:data-title="${e.title}"
+                             th:data-type="${e.type.name()}"
+                             th:data-status="${e.status.name()}"
+                             th:data-class-id="${e.schoolClass != null ? e.schoolClass.id : ''}"
+                             class="teacher-exam-card surface-card overflow-hidden flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
+                        <div>
+                            <!-- Ảnh bìa mặc định theo loại đề -->
+                            <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="block relative h-36 w-full overflow-hidden border-b border-[var(--border-color)]">
+                                <img th:src="@{${e.type.name() == 'EXAM' ? '/images/exam-official.svg' : '/images/exam-practice.svg'}}"
+                                     th:alt="${e.title}"
+                                     class="w-full h-full object-cover transition duration-300 hover:scale-105">
+                                <div class="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2">
+                                    <span class="badge bg-white/95 shadow-xs"
+                                          th:classappend="${e.type.name() == 'EXAM' ? ' text-rose-700' : ' text-emerald-700'}"
+                                          th:text="${e.type.name() == 'EXAM' ? 'Kiểm tra chính thức' : 'Đề ôn luyện'}">Kiểm tra</span>
+                                    <span class="badge shadow-xs"
+                                          th:classappend="${e.status.name() == 'PUBLISHED' ? ' bg-emerald-100 text-emerald-800' : (e.status.name() == 'DRAFT' ? ' bg-amber-100 text-amber-800' : ' bg-rose-100 text-rose-800')}"
+                                          th:text="${e.status.name() == 'PUBLISHED' ? 'Đang mở' : (e.status.name() == 'DRAFT' ? 'Bản nháp' : 'Đã đóng')}">Đang mở</span>
+                                </div>
+                            </a>
+
+                            <div class="p-5 space-y-3">
+                                <h2 class="font-semibold text-base text-slate-900 dark:text-zinc-100 line-clamp-2 leading-snug min-h-[2.75rem]">
+                                    <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="hover:text-blue-600 transition" th:text="${e.title}">Đề thi</a>
+                                </h2>
+                                <div class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                    <span th:if="${e.schoolClass != null}" class="badge badge-blue" th:text="${e.schoolClass.className}">Lớp</span>
+                                    <span th:if="${e.strict}" class="badge badge-amber">Chống chuyển tab</span>
+                                    <span th:if="${e.shuffleQuestions}" class="badge bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">Tráo câu</span>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                                    <div class="p-2 rounded-lg bg-[var(--bg-subtle)]">
+                                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Thời gian</p>
+                                        <p class="text-sm font-bold tabular-nums" th:text="${e.duration} + 'p'">30p</p>
+                                    </div>
+                                    <div class="p-2 rounded-lg bg-[var(--bg-subtle)]">
+                                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Số câu</p>
+                                        <p class="text-sm font-bold text-blue-600 dark:text-blue-400 tabular-nums" th:text="${e.questions.size()}">0</p>
+                                    </div>
+                                    <div class="p-2 rounded-lg bg-[var(--bg-subtle)]">
+                                        <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Lượt thi</p>
+                                        <p class="text-sm font-bold tabular-nums" th:text="${e.maxAttempts}">1</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="px-5 pb-4 pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2">
+                            <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="btn btn-primary flex-1 text-xs py-2">
+                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                Biên tập &amp; Điểm
+                            </a>
+                            <form th:action="@{/teacher/exams/{id}/duplicate(id=${e.id})}" method="post" class="inline">
+                                <button type="submit" class="btn btn-secondary text-xs py-2 px-2.5" title="Nhân bản đề">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                            </form>
+                            <form th:action="@{/teacher/exams/{id}/delete(id=${e.id})}" method="post" class="inline" onsubmit="return confirm('Xóa đề thi này?')">
+                                <button type="submit" class="btn btn-danger text-xs py-2 px-2.5" title="Xóa đề">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- CHẾ ĐỘ 2: DẠNG BẢNG (LIST VIEW) -->
+                <div id="exams-list-view" class="hidden surface-card overflow-hidden" th:if="${!#lists.isEmpty(exams)}">
+                    <div class="overflow-x-auto">
+                        <table class="data-table w-full text-left border-collapse">
+                            <thead>
+                                <tr>
+                                    <th>Tên đề thi</th>
+                                    <th>Loại</th>
+                                    <th>Lớp học</th>
+                                    <th class="text-right">Số câu</th>
+                                    <th class="text-right">Thời gian</th>
+                                    <th>Trạng thái</th>
+                                    <th class="text-right">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm">
+                                <tr th:each="e : ${exams}"
+                                    th:data-title="${e.title}"
+                                    th:data-type="${e.type.name()}"
+                                    th:data-status="${e.status.name()}"
+                                    th:data-class-id="${e.schoolClass != null ? e.schoolClass.id : ''}"
+                                    class="teacher-exam-row">
+                                    <td>
+                                        <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="font-semibold text-slate-900 dark:text-zinc-100 hover:text-blue-600" th:text="${e.title}">Đề</a>
+                                    </td>
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${e.type.name() == 'EXAM' ? ' badge-rose' : ' badge-emerald'}"
+                                              th:text="${e.type.name() == 'EXAM' ? 'Kiểm tra' : 'Ôn luyện'}">Kiểm tra</span>
+                                    </td>
+                                    <td class="text-zinc-500" th:text="${e.schoolClass != null ? e.schoolClass.className : 'Tất cả lớp'}">Lớp</td>
+                                    <td class="text-right font-bold tabular-nums" th:text="${e.questions.size()}">0</td>
+                                    <td class="text-right tabular-nums" th:text="${e.duration} + ' phút'">30p</td>
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${e.status.name() == 'PUBLISHED' ? ' badge-emerald' : (e.status.name() == 'DRAFT' ? ' badge-amber' : ' badge-rose')}"
+                                              th:text="${e.status.name() == 'PUBLISHED' ? 'Đang mở' : (e.status.name() == 'DRAFT' ? 'Bản nháp' : 'Đã đóng')}">Mở</span>
+                                    </td>
+                                    <td class="text-right">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <a th:href="@{/teacher/exams/{id}(id=${e.id})}" class="btn btn-primary text-xs py-1.5 px-3">Biên tập</a>
+                                            <form th:action="@{/teacher/exams/{id}/duplicate(id=${e.id})}" method="post" class="inline">
+                                                <button type="submit" class="btn btn-secondary text-xs py-1.5 px-2" title="Nhân bản">
+                                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </form>
+                                            <form th:action="@{/teacher/exams/{id}/delete(id=${e.id})}" method="post" class="inline" onsubmit="return confirm('Xóa đề thi này?')">
+                                                <button type="submit" class="btn btn-danger text-xs py-1.5 px-2" title="Xóa">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <footer th:replace="~{fragments/footer :: footer}"></footer>
@@ -59,55 +228,58 @@
     </div>
 </div>
 
-<div id="modal-create-exam" data-modal class="hidden fixed inset-0 bg-black/35 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-[#111114] rounded-lg shadow-xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 p-5">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h3 class="font-semibold text-sm">Tạo đề thi mới</h3>
-            <button type="button" onclick="closeModal('modal-create-exam')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form th:action="@{/teacher/exams}" method="post" class="space-y-3.5">
-            <div>
-                <label class="form-label">Tên đề thi <span class="text-rose-500">*</span></label>
-                <input name="title" type="text" required placeholder="VD: Kiểm tra 15 phút Chương 2" class="form-input">
-            </div>
-            <div class="grid grid-cols-3 gap-3">
-                <div>
-                    <label class="form-label">Loại</label>
-                    <select name="type" class="form-input">
-                        <option value="EXAM">Kiểm tra</option>
-                        <option value="PRACTICE">Ôn luyện</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="form-label">Phút</label>
-                    <input name="duration" type="number" value="30" min="1" class="form-input">
-                </div>
-                <div>
-                    <label class="form-label">Số lượt</label>
-                    <input name="maxAttempts" type="number" value="1" min="1" class="form-input">
-                </div>
-            </div>
-            <div>
-                <label class="form-label">Lớp học</label>
-                <select name="classId" class="form-input">
-                    <option value="">Tất cả</option>
-                    <option th:each="cls : ${classes}" th:value="${cls.id}" th:text="${cls.className}"></option>
-                </select>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-xs pt-1">
-                <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="strict" value="true"> Chống chuyển tab</label>
-                <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="showResults" value="true" checked> Cho xem đáp án</label>
-                <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="shuffleQuestions" value="true"> Tráo câu hỏi</label>
-                <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="shuffleAnswers" value="true"> Tráo đáp án</label>
-            </div>
-            <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="closeModal('modal-create-exam')" class="btn btn-secondary">Hủy</button>
-                <button type="submit" class="btn btn-primary">Tạo đề</button>
-            </div>
-        </form>
-    </div>
-</div>
+<script>
+    let currentExamTypeFilter = 'ALL';
 
+    function setExamViewMode(mode) {
+        const grid = document.getElementById('exams-grid-view');
+        const list = document.getElementById('exams-list-view');
+        const btnG = document.getElementById('btn-view-grid');
+        const btnL = document.getElementById('btn-view-list');
+        if (!grid || !list) return;
+        const isGrid = mode === 'grid';
+        grid.classList.toggle('hidden', !isGrid);
+        list.classList.toggle('hidden', isGrid);
+        btnG.className = isGrid ? 'p-1.5 rounded-lg bg-blue-600 text-white transition cursor-pointer' : 'p-1.5 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer';
+        btnL.className = !isGrid ? 'p-1.5 rounded-lg bg-blue-600 text-white transition cursor-pointer' : 'p-1.5 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer';
+    }
+
+    function setExamTypeFilter(type, btn) {
+        currentExamTypeFilter = type;
+        document.querySelectorAll('.exam-type-chip').forEach(b => {
+            b.className = 'exam-type-chip px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer';
+        });
+        if (btn) {
+            btn.className = 'exam-type-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition cursor-pointer';
+        }
+        filterTeacherExams();
+    }
+
+    function filterTeacherExams() {
+        const kw = (document.getElementById('exam-search-input')?.value || '').trim().toLowerCase();
+        const st = document.getElementById('exam-status-filter')?.value || 'ALL';
+        const cls = document.getElementById('exam-class-filter')?.value || 'ALL';
+        let visible = 0;
+        const matchFn = (el) => {
+            const title = (el.dataset.title || '').toLowerCase();
+            const matchKw = !kw || title.includes(kw);
+            const matchType = currentExamTypeFilter === 'ALL' || el.dataset.type === currentExamTypeFilter;
+            const matchSt = st === 'ALL' || el.dataset.status === st;
+            const matchCls = cls === 'ALL' || el.dataset.classId === cls;
+            return matchKw && matchType && matchSt && matchCls;
+        };
+        document.querySelectorAll('.teacher-exam-card').forEach(card => {
+            const show = matchFn(card);
+            card.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        document.querySelectorAll('.teacher-exam-row').forEach(row => {
+            row.classList.toggle('hidden', !matchFn(row));
+        });
+        const empty = document.getElementById('exam-filter-empty');
+        if (empty) empty.classList.toggle('hidden', visible > 0);
+    }
+</script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

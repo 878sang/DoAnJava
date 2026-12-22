@@ -1,215 +1,988 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Course Studio — ' + ${course.title})}"></head>
-<body class="bg-[var(--bg-app)] text-zinc-900 dark:text-zinc-100 antialiased overflow-hidden">
+<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
 <div class="flex h-screen w-screen overflow-hidden">
     <th:block th:replace="~{fragments/sidebar :: sidebar('courses')}"></th:block>
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header th:replace="~{fragments/topbar :: topbar('Course Studio')}"></header>
         <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-6xl mx-auto space-y-6">
+            <div class="max-w-7xl mx-auto space-y-6">
                 <div th:replace="~{fragments/alerts :: alerts}"></div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-zinc-800">
-                    <div>
-                        <a th:href="@{/teacher/courses}" class="text-xs text-zinc-500 hover:underline">← Danh sách khóa học</a>
-                        <h1 class="text-lg font-semibold mt-0.5" th:text="${course.title}">Khóa học</h1>
+                <!-- KHUNG STUDIO TỔNG THỂ LIỀN MẠCH (chuẩn CNPM_QLhoclieu) -->
+                <div class="surface-card overflow-hidden">
+                    <!-- 1. Thanh Header xanh navy trên cùng -->
+                    <div class="px-5 py-3.5 bg-[#1E3A8A] dark:bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <a th:href="@{/teacher/courses}" class="inline-flex items-center gap-1.5 text-sm font-medium text-blue-100 hover:text-white transition shrink-0">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                                <span>Trở lại</span>
+                            </a>
+                            <span class="text-white/25">|</span>
+                            <span class="badge bg-white text-blue-700 font-bold shrink-0" th:text="${course.subjectName != null ? course.subjectName : 'Khóa học'}">Môn học</span>
+                            <h1 class="text-base font-bold truncate" th:text="${course.title}">Tên khóa học</h1>
+                        </div>
+                        <a th:href="@{/student/courses/{id}/learn(id=${course.id})}" class="btn bg-white text-blue-700 hover:bg-blue-50 text-xs py-1.5 px-3.5 shrink-0">
+                            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                            Xem trước Phòng học
+                        </a>
                     </div>
-                    <a th:href="@{/student/courses/{id}/learn(id=${course.id})}" class="btn btn-secondary text-xs">Xem trước Phòng học Video</a>
-                </div>
 
-                <!-- 1. Cập nhật thông tin khóa học -->
-                <form th:action="@{/teacher/courses/{id}/update(id=${course.id})}" method="post"
-                      class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-lg grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div class="sm:col-span-5">
-                        <label class="form-label">Tên khóa học</label>
-                        <input name="title" type="text" required th:value="${course.title}" class="form-input">
+                    <!-- 2. Thanh Sub-Navigation Tabs -->
+                    <div class="px-4 border-b border-[var(--border-color)] flex items-center gap-1 overflow-x-auto bg-[var(--bg-surface)]">
+                        <button type="button" id="studio-tab-btn-content" onclick="switchStudioTab('content')"
+                                class="px-4 py-3 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 dark:text-blue-400 whitespace-nowrap transition cursor-pointer flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-4 h-4"></i>
+                            <span>Nội dung học</span>
+                            <span class="badge badge-blue tabular-nums" th:text="${allLessons.size()}">0</span>
+                        </button>
+                        <button type="button" id="studio-tab-btn-discussions" onclick="switchStudioTab('discussions')"
+                                class="px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap transition cursor-pointer flex items-center gap-2">
+                            <i data-lucide="message-square" class="w-4 h-4"></i>
+                            <span>Hỏi đáp &amp; Thảo luận</span>
+                            <span class="badge tabular-nums"
+                                  th:classappend="${unresolvedDiscussionsCount > 0 ? ' badge-rose' : ' badge-purple'}"
+                                  th:text="${discussions.size()}">0</span>
+                        </button>
+                        <button type="button" id="studio-tab-btn-students" onclick="switchStudioTab('students')"
+                                class="px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap transition cursor-pointer flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                            <span>Học viên &amp; Tiến độ</span>
+                            <span class="badge badge-emerald tabular-nums" th:text="${enrollments.size()}">0</span>
+                        </button>
+                        <button type="button" id="studio-tab-btn-info" onclick="switchStudioTab('info')"
+                                class="px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap transition cursor-pointer flex items-center gap-2">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                            <span>Thông tin &amp; Ảnh bìa</span>
+                        </button>
                     </div>
-                    <div class="sm:col-span-3">
-                        <label class="form-label">Môn / Chuyên đề</label>
-                        <input name="subjectName" type="text" th:value="${course.subjectName}" class="form-input">
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label class="form-label">Trạng thái</label>
-                        <select name="status" class="form-input">
-                            <option value="PUBLISHED" th:selected="${course.status.name() == 'PUBLISHED'}">Xuất bản</option>
-                            <option value="DRAFT" th:selected="${course.status.name() == 'DRAFT'}">Bản nháp</option>
-                            <option value="ARCHIVED" th:selected="${course.status.name() == 'ARCHIVED'}">Lưu trữ</option>
-                        </select>
-                    </div>
-                    <input type="hidden" name="description" th:value="${course.description}">
-                    <button type="submit" class="btn btn-primary sm:col-span-2">Lưu thông tin</button>
-                </form>
 
-                <!-- 2. Thêm chương mới -->
-                <form th:action="@{/teacher/courses/{id}/chapters(id=${course.id})}" method="post" class="flex gap-2">
-                    <input name="title" type="text" required placeholder="Tên chương mới (VD: Chương 3: RESTful API)..." class="form-input flex-1">
-                    <button type="submit" class="btn btn-primary shrink-0">+ Thêm chương</button>
-                </form>
+                    <!-- ========================================================= -->
+                    <!-- TAB 1: NỘI DUNG HỌC — BỐ CỤC 2 CỘT CHUẨN CNPM_QLhoclieu  -->
+                    <!-- ========================================================= -->
+                    <section id="studio-tab-panel-content" class="grid grid-cols-1 lg:grid-cols-12 min-h-[640px]">
 
-                <!-- 3. Danh sách Chương, Bài giảng, Câu hỏi tương tác Video & Đính kèm -->
-                <div class="space-y-5">
-                    <div th:each="ch : ${course.chapters}" class="border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 space-y-4">
-                        <div class="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-2.5">
-                            <h2 class="font-semibold text-sm" th:text="${ch.title}">Chương</h2>
-                            <div class="flex items-center gap-3 text-xs">
-                                <span class="text-zinc-400" th:text="${ch.lessons.size()} + ' bài giảng'">0 bài</span>
-                                <form th:action="@{/teacher/courses/{cid}/chapters/{chid}/delete(cid=${course.id}, chid=${ch.id})}" method="post"
-                                      onsubmit="return confirm('Xóa chương này và toàn bộ bài giảng bên trong?')">
-                                    <button type="submit" class="text-rose-600 hover:underline cursor-pointer">Xóa chương</button>
+                        <!-- CỘT TRÁI (4/12): CÂY MỤC LỤC CHƯƠNG & BÀI GIẢNG -->
+                        <aside class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[var(--border-color)] bg-[var(--bg-app)] flex flex-col">
+                            <div class="px-4 py-3.5 border-b border-[var(--border-color)] bg-[var(--bg-surface)] flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-200 flex items-center gap-1.5">
+                                    <i data-lucide="list-tree" class="w-4 h-4 text-blue-600"></i>
+                                    Mục lục bài giảng
+                                </span>
+                                <span class="badge badge-blue tabular-nums" th:text="${allLessons.size()} + ' bài'">0 bài</span>
+                            </div>
+
+                            <div class="p-3 space-y-3">
+                                <div th:if="${#lists.isEmpty(course.chapters)}" class="py-8 text-center text-xs text-zinc-500">
+                                    Chưa có chương học nào. Tạo chương đầu tiên ngay bên dưới.
+                                </div>
+
+                                <div th:each="ch, chStat : ${course.chapters}"
+                                     class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
+                                    <!-- Header chương (có đổi tên + sắp xếp ↑/↓ + xóa chuẩn CNPM_QLhoclieu) -->
+                                    <div class="px-3 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-color)] flex items-center justify-between gap-1.5">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <i data-lucide="folder-open" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                                            <span class="text-sm font-bold text-slate-800 dark:text-zinc-100 truncate" th:text="${ch.title}">Chương</span>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <form th:if="${!chStat.first}"
+                                                  th:action="@{/teacher/courses/{cid}/chapters/{chid}/move(cid=${course.id}, chid=${ch.id})}"
+                                                  method="post" class="inline">
+                                                <input type="hidden" name="direction" value="up">
+                                                <button type="submit" class="p-1 text-zinc-400 hover:text-blue-600 transition cursor-pointer" title="Chuyển chương lên">
+                                                    <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </form>
+                                            <form th:if="${!chStat.last}"
+                                                  th:action="@{/teacher/courses/{cid}/chapters/{chid}/move(cid=${course.id}, chid=${ch.id})}"
+                                                  method="post" class="inline">
+                                                <input type="hidden" name="direction" value="down">
+                                                <button type="submit" class="p-1 text-zinc-400 hover:text-blue-600 transition cursor-pointer" title="Chuyển chương xuống">
+                                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </form>
+                                            <button type="button"
+                                                    th:data-chapter-id="${ch.id}"
+                                                    th:data-chapter-title="${ch.title}"
+                                                    onclick="openRenameChapterModal(this.dataset.chapterId, this.dataset.chapterTitle)"
+                                                    class="p-1 text-zinc-400 hover:text-blue-600 transition cursor-pointer" title="Đổi tên chương">
+                                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                            <form th:action="@{/teacher/courses/{cid}/chapters/{chid}/delete(cid=${course.id}, chid=${ch.id})}"
+                                                  method="post"
+                                                  onsubmit="return confirm('Xóa chương này và toàn bộ bài giảng bên trong?')"
+                                                  class="inline">
+                                                <button type="submit" class="p-1 text-zinc-400 hover:text-rose-600 transition cursor-pointer" title="Xóa chương">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+
+                                    <!-- Danh sách bài giảng trong chương -->
+                                    <div class="divide-y divide-[var(--border-subtle)]">
+                                        <div th:if="${#lists.isEmpty(ch.lessons)}" class="px-3.5 py-3 text-xs text-zinc-400 italic text-center">
+                                            Chưa có bài giảng
+                                        </div>
+                                        <div th:each="ls, lsStat : ${ch.lessons}"
+                                             class="group flex items-center justify-between gap-1.5 px-3 py-2 text-sm transition"
+                                             th:classappend="${activeLesson != null and activeLesson.id == ls.id} ? ' bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold border-l-4 border-blue-600' : ' text-slate-700 dark:text-zinc-300 hover:bg-[var(--bg-hover)]'">
+                                            <a th:href="@{/teacher/courses/{cid}(cid=${course.id}, lessonId=${ls.id})}"
+                                               class="flex items-center gap-2 min-w-0 flex-1 py-0.5">
+                                                <i th:attr="data-lucide=${ls.videoType.name() == 'NONE' ? 'file-text' : 'play-circle'}"
+                                                   class="w-4 h-4 shrink-0"
+                                                   th:classappend="${ls.videoType.name() == 'NONE' ? ' text-slate-400' : ' text-rose-500'}"></i>
+                                                <span class="truncate" th:text="${ls.title}">Bài giảng</span>
+                                            </a>
+                                            <span class="flex items-center gap-1 shrink-0">
+                                                <span th:if="${!#lists.isEmpty(interactionsByLesson[ls.id])}"
+                                                      class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[11px] font-bold tabular-nums"
+                                                      title="Số câu hỏi tương tác"
+                                                      th:text="'?' + ${interactionsByLesson[ls.id].size()}">?1</span>
+                                                <form th:if="${!lsStat.first}"
+                                                      th:action="@{/teacher/courses/{cid}/lessons/{lid}/move(cid=${course.id}, lid=${ls.id})}"
+                                                      method="post" class="hidden group-hover:inline">
+                                                    <input type="hidden" name="direction" value="up">
+                                                    <button type="submit" class="p-0.5 text-zinc-400 hover:text-blue-600 cursor-pointer" title="Đẩy bài lên">
+                                                        <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </form>
+                                                <form th:if="${!lsStat.last}"
+                                                      th:action="@{/teacher/courses/{cid}/lessons/{lid}/move(cid=${course.id}, lid=${ls.id})}"
+                                                      method="post" class="hidden group-hover:inline">
+                                                    <input type="hidden" name="direction" value="down">
+                                                    <button type="submit" class="p-0.5 text-zinc-400 hover:text-blue-600 cursor-pointer" title="Đẩy bài xuống">
+                                                        <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </form>
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Nút + Bài giảng trong chương -->
+                                    <div class="p-2.5 bg-[var(--bg-subtle)]/60 border-t border-[var(--border-color)]">
+                                        <button type="button"
+                                                th:data-chapter-id="${ch.id}"
+                                                th:data-chapter-title="${ch.title}"
+                                                onclick="openAddLessonModal(this.dataset.chapterId, this.dataset.chapterTitle)"
+                                                class="w-full py-2 px-3 rounded-lg border border-blue-200 dark:border-blue-800/70 bg-[var(--bg-surface)] text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                            <span>Thêm bài giảng</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Form Thêm chương mới nằm gọn ngay dưới danh sách chương -->
+                                <div class="rounded-xl border border-dashed border-[var(--border-color)] bg-[var(--bg-surface)] p-3">
+                                    <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2">Thêm chương mới</p>
+                                    <form th:action="@{/teacher/courses/{id}/chapters(id=${course.id})}" method="post" class="flex gap-2">
+                                        <input name="title" type="text" required placeholder="VD: Chương 2: ..." class="form-input text-xs py-2 flex-1">
+                                        <button type="submit" class="btn btn-primary text-xs py-2 px-3 shrink-0">+ Chương</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </aside>
+
+                        <!-- CỘT PHẢI (8/12): KHÔNG GIAN BIÊN SOẠN BÀI GIẢNG ĐANG CHỌN -->
+                        <div class="lg:col-span-8 p-5 sm:p-6 bg-[var(--bg-surface)] space-y-5">
+                            <!-- Khi chưa có bài giảng nào -->
+                            <div th:if="${activeLesson == null}" class="py-20 text-center space-y-2">
+                                <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center mx-auto">
+                                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                                </div>
+                                <p class="text-base font-semibold text-slate-900 dark:text-zinc-100">Chưa có bài giảng được chọn</p>
+                                <p class="text-sm text-zinc-500">Hãy thêm chương và bài giảng ở mục lục bên trái để bắt đầu biên soạn.</p>
+                            </div>
+
+                            <!-- Khi đang chọn 1 bài giảng -->
+                            <th:block th:if="${activeLesson != null}">
+                                <!-- Header bài giảng -->
+                                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-color)]">
+                                    <div class="min-w-0">
+                                        <p class="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                                            <i data-lucide="folder" class="w-3.5 h-3.5 text-amber-500"></i>
+                                            <span th:text="${activeLesson.chapter != null ? activeLesson.chapter.title : 'Chương học'}">Chương</span>
+                                        </p>
+                                        <h2 class="text-xl font-bold text-slate-900 dark:text-zinc-100 mt-1" th:text="${activeLesson.title}">Tên bài giảng</h2>
+                                        <div class="flex flex-wrap items-center gap-2 mt-2">
+                                            <span class="badge badge-blue" th:text="${activeLesson.videoType}">YOUTUBE</span>
+                                            <span class="badge bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 tabular-nums"
+                                                  th:text="'Thời lượng: ' + ${activeLesson.formattedDuration}">10:00</span>
+                                            <span th:if="${activeLesson.preventSkip}" class="badge badge-amber">Chống tua nhanh</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                        <button type="button"
+                                                onclick="openModal('modal-edit-lesson')"
+                                                class="btn btn-primary text-xs py-2 px-3">
+                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                            Sửa bài / Đổi video
+                                        </button>
+                                        <a th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${activeLesson.id})}"
+                                           class="btn btn-secondary text-xs py-2 px-3">
+                                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                            Mở xem thử
+                                        </a>
+                                        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/delete(cid=${course.id}, lid=${activeLesson.id})}"
+                                              method="post"
+                                              onsubmit="return confirm('Bạn có chắc muốn xóa bài giảng này?')">
+                                            <button type="submit" class="btn btn-danger text-xs py-2 px-3">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                Xóa bài
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <!-- 3 Tab con tách riêng trong bài giảng (chuẩn DoAnChuyenNghanh: Video & Tương tác | Tài liệu | Ôn luyện) -->
+                                <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)]">
+                                    <button type="button" id="lesson-sub-btn-video" onclick="switchLessonSubTab('video')"
+                                            class="py-2 px-3 rounded-lg text-sm font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer flex items-center justify-center gap-2">
+                                        <i data-lucide="video" class="w-4 h-4 shrink-0"></i>
+                                        <span class="truncate">Video &amp; Tương tác</span>
+                                        <span class="px-1.5 py-0.5 rounded-full bg-white/20 text-xs tabular-nums"
+                                              th:text="${interactionsByLesson[activeLesson.id].size()}">0</span>
+                                    </button>
+                                    <button type="button" id="lesson-sub-btn-docs" onclick="switchLessonSubTab('docs')"
+                                            class="py-2 px-3 rounded-lg text-sm font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer flex items-center justify-center gap-2">
+                                        <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+                                        <span class="truncate">Tài liệu</span>
+                                        <span class="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-700 text-xs tabular-nums"
+                                              th:text="${docsByLesson[activeLesson.id].size()}">0</span>
+                                    </button>
+                                    <button type="button" id="lesson-sub-btn-practice" onclick="switchLessonSubTab('practice')"
+                                            class="py-2 px-3 rounded-lg text-sm font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer flex items-center justify-center gap-2">
+                                        <i data-lucide="file-check-2" class="w-4 h-4 shrink-0"></i>
+                                        <span class="truncate">Ôn luyện</span>
+                                        <span class="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-700 text-xs tabular-nums"
+                                              th:text="${examsByLesson[activeLesson.id].size()}">0</span>
+                                    </button>
+                                </div>
+
+                                <!-- SUB-TAB 1: VIDEO PREVIEW & CÂU HỎI TƯƠNG TÁC -->
+                                <div id="lesson-sub-panel-video" class="space-y-5">
+                                    <!-- Xem trước Video + Thanh timeline đánh dấu mốc (chuẩn CNPM_QLhoclieu) -->
+                                    <div class="rounded-xl overflow-hidden border border-[var(--border-color)] bg-zinc-950">
+                                        <div class="aspect-video max-h-[340px] w-full">
+                                            <div th:if="${activeLesson.videoType.name() == 'YOUTUBE'}"
+                                                 id="studio-yt-wrapper"
+                                                 th:data-video-url="${activeLesson.videoUrl}"
+                                                 class="w-full h-full">
+                                                <div id="studio-yt-player" class="w-full h-full"></div>
+                                            </div>
+                                            <video th:if="${activeLesson.videoType.name() == 'UPLOAD'}"
+                                                   id="studio-html5-video"
+                                                   th:src="@{${activeLesson.videoUrl}}"
+                                                   controls class="w-full h-full"></video>
+                                            <div th:if="${activeLesson.videoType.name() == 'NONE'}"
+                                                 class="w-full h-full flex flex-col items-center justify-center text-zinc-400 text-sm p-6 text-center">
+                                                <i data-lucide="file-text" class="w-9 h-9 mb-2"></i>
+                                                <p class="font-medium text-zinc-200">Bài học lý thuyết (không có video)</p>
+                                                <p class="text-xs text-zinc-400 mt-1 max-w-md" th:text="${activeLesson.content}"></p>
+                                            </div>
+                                        </div>
+
+                                        <!-- Thanh timeline đánh dấu vị trí câu hỏi trên video -->
+                                        <div th:if="${activeLesson.videoType.name() != 'NONE'}"
+                                             class="px-4 py-2.5 bg-slate-900 text-white border-t border-slate-800 space-y-1.5">
+                                            <div class="flex items-center justify-between text-xs">
+                                                <span class="text-slate-300 flex items-center gap-1.5">
+                                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-400"></i>
+                                                    Vị trí các điểm tương tác trên video
+                                                </span>
+                                                <span class="font-mono text-blue-300 tabular-nums">
+                                                    <span id="studio-cur-time">00:00</span> / <span id="studio-dur-time" th:text="${activeLesson.formattedDuration}">00:00</span>
+                                                </span>
+                                            </div>
+                                            <div id="studio-timeline-track"
+                                                 th:data-duration="${activeLesson.durationSeconds}"
+                                                 class="relative h-2.5 w-full rounded-full bg-slate-700">
+                                                <div id="studio-timeline-fill" class="h-full rounded-full bg-blue-500 transition-all duration-150" style="width: 0%"></div>
+                                                <div id="studio-timeline-markers" class="absolute inset-0"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Ghi chú lý thuyết -->
+                                    <div th:if="${activeLesson.content != null and !activeLesson.content.isBlank() and activeLesson.videoType.name() != 'NONE'}"
+                                         class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] text-sm text-slate-700 dark:text-zinc-300">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-zinc-500 mb-1">Tóm tắt lý thuyết bài học</p>
+                                        <p class="whitespace-pre-line leading-relaxed" th:text="${activeLesson.content}"></p>
+                                    </div>
+
+                                    <!-- Quản lý Câu hỏi tương tác trên Video -->
+                                    <div class="space-y-3.5 pt-2">
+                                        <div class="flex items-center justify-between">
+                                            <h3 class="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                                                <i data-lucide="help-circle" class="w-4 h-4 text-blue-600"></i>
+                                                <span>Câu hỏi tương tác trên video (<span th:text="${interactionsByLesson[activeLesson.id].size()}">0</span>)</span>
+                                            </h3>
+                                        </div>
+
+                                        <!-- Danh sách câu hỏi đã gắn -->
+                                        <div th:if="${#lists.isEmpty(interactionsByLesson[activeLesson.id])}"
+                                             class="p-6 rounded-xl border border-dashed border-[var(--border-color)] text-center text-xs text-zinc-500">
+                                            Chưa có câu hỏi tương tác nào cho video này. Dùng form bên dưới để gắn mốc câu hỏi.
+                                        </div>
+
+                                        <div th:each="inter, st : ${interactionsByLesson[activeLesson.id]}"
+                                             class="studio-interaction-item p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] space-y-2 text-sm"
+                                             th:data-ts="${inter.timestampSeconds}"
+                                             th:data-ts-label="${inter.formattedTimestamp}">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <button type="button"
+                                                            th:data-ts="${inter.timestampSeconds}"
+                                                            onclick="seekStudioVideo(Number(this.dataset.ts))"
+                                                            title="Tua video xem trước tới đúng mốc này"
+                                                            class="badge bg-slate-900 hover:bg-blue-700 text-white dark:bg-zinc-700 font-mono cursor-pointer transition">
+                                                        <i data-lucide="play" class="w-3 h-3"></i>
+                                                        <span th:text="${inter.formattedTimestamp}">00:15</span>
+                                                    </button>
+                                                    <span class="badge badge-purple" th:text="${inter.typeLabel}">Trắc nghiệm</span>
+                                                    <span class="text-xs text-zinc-500 tabular-nums"
+                                                          th:text="${interactionAttemptsMap[inter.id]} + ' lượt trả lời • ' + ${interactionRateMap[inter.id]} + '% đúng'">0 lượt</span>
+                                                </div>
+                                                <div class="flex items-center gap-2.5">
+                                                    <button type="button"
+                                                            th:data-id="${inter.id}"
+                                                            th:data-ts-label="${inter.formattedTimestamp}"
+                                                            th:data-type="${inter.effectiveQuestionType.name()}"
+                                                            th:data-question="${inter.question}"
+                                                            th:data-options="${inter.optionsText != null ? inter.optionsText : ''}"
+                                                            th:data-correct="${inter.correctAnswer}"
+                                                            th:data-explanation="${inter.explanation != null ? inter.explanation : ''}"
+                                                            onclick="openEditInteractionModal(this)"
+                                                            class="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer">Sửa</button>
+                                                    <form th:action="@{/teacher/courses/{cid}/interactions/{iid}/delete(cid=${course.id}, iid=${inter.id})}" method="post"
+                                                          onsubmit="return confirm('Xóa câu hỏi tương tác này?')">
+                                                        <button type="submit" class="text-xs text-rose-600 font-semibold hover:underline cursor-pointer">Xóa</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                            <p class="font-semibold text-slate-900 dark:text-zinc-100" th:text="'#' + ${st.count} + '. ' + ${inter.question}">Câu hỏi</p>
+                                            <p class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold" th:text="'Đáp án đúng: ' + ${inter.correctAnswer}"></p>
+                                            <p th:if="${inter.explanation != null and !inter.explanation.isBlank()}"
+                                               class="text-xs text-zinc-500 dark:text-zinc-400" th:text="'Giải thích: ' + ${inter.explanation}"></p>
+                                        </div>
+
+                                        <!-- TRÌNH TẠO NHIỀU CÂU HỎI TƯƠNG TÁC CÙNG LÚC (chuẩn CNPM_QLhoclieu) -->
+                                        <div id="batch-interaction-builder"
+                                             th:data-save-url="@{/teacher/courses/{cid}/lessons/{lid}/interactions/batch(cid=${course.id}, lid=${activeLesson.id})}"
+                                             class="p-5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 space-y-4">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <p class="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                                                    <i data-lucide="layers" class="w-4 h-4"></i>
+                                                    Thêm một hoặc nhiều câu hỏi tương tác
+                                                </p>
+                                                <span id="batch-count-badge" class="badge badge-blue tabular-nums">1 câu hỏi</span>
+                                            </div>
+
+                                            <!-- Danh sách các thẻ câu hỏi động -->
+                                            <div id="batch-cards-container" class="space-y-4"></div>
+
+                                            <!-- Nút thêm câu cùng mốc / mốc mới -->
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <button type="button" onclick="addBatchQuestionCard(true)"
+                                                        class="btn btn-secondary text-xs py-2.5 border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/50">
+                                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                                    Thêm câu tiếp (cùng mốc dừng)
+                                                </button>
+                                                <button type="button" onclick="addBatchQuestionCard(false)"
+                                                        class="btn btn-secondary text-xs py-2.5">
+                                                    <i data-lucide="timer" class="w-4 h-4"></i>
+                                                    Thêm câu ở mốc thời gian mới
+                                                </button>
+                                            </div>
+
+                                            <button type="button" id="batch-save-btn" onclick="submitBatchInteractions()"
+                                                    class="btn btn-primary w-full py-2.5 text-sm font-semibold">
+                                                <i data-lucide="save" class="w-4 h-4"></i>
+                                                <span id="batch-save-label">Lưu tất cả 1 câu hỏi vào video</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- SUB-TAB 2: TÀI LIỆU BÀI GIẢNG (Upload trực tiếp + Gỡ tài liệu chuẩn DoAnChuyenNghanh) -->
+                                <div id="lesson-sub-panel-docs" class="hidden space-y-5">
+                                    <!-- Form Tải lên tài liệu trực tiếp vào bài giảng -->
+                                    <div class="p-5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 space-y-3.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <h3 class="text-sm font-bold text-blue-700 dark:text-blue-300 flex items-center gap-2">
+                                                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                                                Tải tài liệu trực tiếp lên bài giảng
+                                            </h3>
+                                            <span class="text-xs text-zinc-500">PDF, Word, Slide, Excel, ZIP...</span>
+                                        </div>
+                                        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/upload-doc(cid=${course.id}, lid=${activeLesson.id})}"
+                                              method="post" enctype="multipart/form-data"
+                                              class="space-y-3">
+                                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                                <div class="sm:col-span-6">
+                                                    <label class="form-label text-xs">Tên hiển thị tài liệu (để trống sẽ lấy tên tệp)</label>
+                                                    <input name="title" type="text" placeholder="VD: Slide Chương 1 - Kiến trúc Spring Boot" class="form-input text-sm py-2 bg-[var(--bg-surface)]">
+                                                </div>
+                                                <div class="sm:col-span-6">
+                                                    <label class="form-label text-xs">Chọn tệp từ máy tính <span class="text-rose-500">*</span></label>
+                                                    <input name="file" type="file" required
+                                                           class="text-xs text-zinc-600 dark:text-zinc-300 w-full p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer">
+                                                </div>
+                                            </div>
+                                            <div class="flex justify-end">
+                                                <button type="submit" class="btn btn-primary text-xs py-2 px-4">
+                                                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                                    Tải lên &amp; Đính kèm ngay
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+
+                                    <!-- Danh sách tài liệu đã đính kèm vào bài -->
+                                    <div class="space-y-2.5">
+                                        <h3 class="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                                            <i data-lucide="files" class="w-4 h-4 text-blue-600"></i>
+                                            <span>Tài liệu của bài học (<span th:text="${docsByLesson[activeLesson.id].size()}">0</span>)</span>
+                                        </h3>
+
+                                        <div th:if="${#lists.isEmpty(docsByLesson[activeLesson.id])}"
+                                             class="p-8 rounded-xl border border-dashed border-[var(--border-color)] text-center text-xs text-zinc-500">
+                                            Chưa có tài liệu nào trong bài học này. Hãy tải tệp lên bằng khung ở trên.
+                                        </div>
+
+                                        <div th:if="${!#lists.isEmpty(docsByLesson[activeLesson.id])}"
+                                             class="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] overflow-hidden">
+                                            <div th:each="dc : ${docsByLesson[activeLesson.id]}"
+                                                 class="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                                                <div class="flex items-center gap-3 min-w-0">
+                                                    <span class="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-600 font-bold text-[11px] flex items-center justify-center shrink-0"
+                                                          th:text="${dc.fileType != null ? dc.fileType : 'FILE'}">PDF</span>
+                                                    <div class="min-w-0">
+                                                        <p class="text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate" th:text="${dc.title}">Tài liệu</p>
+                                                        <p class="text-xs text-zinc-500" th:text="${dc.formattedSize}">1.2 MB</p>
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <button type="button"
+                                                            th:data-title="${dc.title}"
+                                                            th:data-url="@{${dc.fileUrl}}"
+                                                            th:data-doc-id="${dc.id}"
+                                                            onclick="openFilePreview(this.dataset.title, this.dataset.url, this.dataset.docId)"
+                                                            class="btn btn-secondary text-xs py-1.5 px-3">Xem trước</button>
+                                                    <a th:href="@{${dc.fileUrl}}" download
+                                                       class="btn btn-secondary text-xs py-1.5 px-2.5" title="Tải xuống">
+                                                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                                    </a>
+                                                    <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/detach-doc/{docId}(cid=${course.id}, lid=${activeLesson.id}, docId=${dc.id})}"
+                                                          method="post" onsubmit="return confirm('Gỡ tài liệu này khỏi bài giảng?')">
+                                                        <button type="submit" class="btn btn-secondary text-xs py-1.5 px-2.5 text-rose-600" title="Gỡ khỏi bài">
+                                                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Tùy chọn phụ (thu gọn): Chọn từ Kho học liệu có sẵn -->
+                                    <details th:if="${!#lists.isEmpty(teacherDocs)}"
+                                             class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3.5">
+                                        <summary class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+                                            Hoặc gắn nhanh tài liệu đã có sẵn trong Kho học liệu
+                                        </summary>
+                                        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/attach-doc(cid=${course.id}, lid=${activeLesson.id})}"
+                                              method="post" class="flex flex-wrap gap-2 pt-3">
+                                            <select name="docId" class="form-input text-sm py-2 flex-1 bg-[var(--bg-surface)]">
+                                                <option th:each="dc : ${teacherDocs}" th:value="${dc.id}" th:text="${dc.title}"></option>
+                                            </select>
+                                            <button type="submit" class="btn btn-secondary text-xs py-2 px-4 shrink-0">+ Gắn từ kho</button>
+                                        </form>
+                                    </details>
+                                </div>
+
+                                <!-- SUB-TAB 3: ÔN LUYỆN RIÊNG BIỆT (Tạo nhanh đề ôn luyện + Gắn / Gỡ đề) -->
+                                <div id="lesson-sub-panel-practice" class="hidden space-y-5">
+                                    <!-- Danh sách đề ôn luyện đang gắn vào bài -->
+                                    <div class="space-y-2.5">
+                                        <h3 class="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                                            <i data-lucide="file-check-2" class="w-4 h-4 text-emerald-600"></i>
+                                            <span>Đề ôn luyện của bài học (<span th:text="${examsByLesson[activeLesson.id].size()}">0</span>)</span>
+                                        </h3>
+
+                                        <div th:if="${#lists.isEmpty(examsByLesson[activeLesson.id])}"
+                                             class="p-8 rounded-xl border border-dashed border-[var(--border-color)] text-center text-xs text-zinc-500">
+                                            Chưa có đề ôn luyện nào cho bài học này. Tạo nhanh đề ôn luyện hoặc gắn đề có sẵn bên dưới.
+                                        </div>
+
+                                        <div th:if="${!#lists.isEmpty(examsByLesson[activeLesson.id])}"
+                                             class="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] overflow-hidden">
+                                            <div th:each="ex : ${examsByLesson[activeLesson.id]}"
+                                                 class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate" th:text="${ex.title}">Đề ôn luyện</p>
+                                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-zinc-500">
+                                                        <span class="badge badge-emerald" th:text="${ex.type.name() == 'PRACTICE' ? 'Ôn luyện' : 'Kỳ thi'}">Ôn luyện</span>
+                                                        <span th:text="${ex.duration} + ' phút'">15 phút</span>
+                                                        <span th:text="'• ' + ${ex.questions.size()} + ' câu hỏi'">10 câu</span>
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <a th:href="@{/teacher/exams/{id}(id=${ex.id})}"
+                                                       class="btn btn-primary text-xs py-1.5 px-3">
+                                                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                                        Soạn câu hỏi
+                                                    </a>
+                                                    <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/detach-exam/{examId}(cid=${course.id}, lid=${activeLesson.id}, examId=${ex.id})}"
+                                                          method="post" onsubmit="return confirm('Gỡ đề ôn luyện này khỏi bài giảng?')">
+                                                        <button type="submit" class="btn btn-secondary text-xs py-1.5 px-2.5 text-rose-600" title="Gỡ khỏi bài">
+                                                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Tạo nhanh đề ôn luyện mới gắn trực tiếp vào bài giảng -->
+                                    <div class="p-5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/60 space-y-3">
+                                        <h3 class="text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                                            Tạo nhanh đề ôn luyện mới cho bài giảng này
+                                        </h3>
+                                        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/create-practice(cid=${course.id}, lid=${activeLesson.id})}"
+                                              method="post" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                                            <div class="sm:col-span-6">
+                                                <label class="form-label text-xs">Tên đề ôn luyện <span class="text-rose-500">*</span></label>
+                                                <input name="title" type="text" required placeholder="VD: Ôn tập nhanh Bài 1" class="form-input text-sm py-2 bg-[var(--bg-surface)]">
+                                            </div>
+                                            <div class="sm:col-span-3">
+                                                <label class="form-label text-xs">Thời gian (phút)</label>
+                                                <input name="duration" type="number" min="1" value="15" class="form-input text-sm py-2 bg-[var(--bg-surface)]">
+                                            </div>
+                                            <div class="sm:col-span-3">
+                                                <button type="submit" class="btn btn-primary w-full text-xs py-2">
+                                                    Tạo &amp; Soạn đề →
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+
+                                    <!-- Hoặc gắn đề ôn luyện đã có sẵn -->
+                                    <details th:if="${!#lists.isEmpty(teacherExams)}"
+                                             class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3.5">
+                                        <summary class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+                                            Hoặc gắn đề ôn luyện đã tạo sẵn trong hệ thống
+                                        </summary>
+                                        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/attach-exam(cid=${course.id}, lid=${activeLesson.id})}"
+                                              method="post" class="flex flex-wrap gap-2 pt-3">
+                                            <select name="examId" class="form-input text-sm py-2 flex-1 bg-[var(--bg-surface)]">
+                                                <option th:each="ex : ${teacherExams}" th:value="${ex.id}" th:text="${ex.title}"></option>
+                                            </select>
+                                            <button type="submit" class="btn btn-secondary text-xs py-2 px-4 shrink-0">+ Gắn đề có sẵn</button>
+                                        </form>
+                                    </details>
+                                </div>
+                            </th:block>
+                        </div>
+                    </section>
+
+                    <!-- TAB 2: THÔNG TIN & ẢNH BÌA KHÓA HỌC (Upload + Live Preview 16:9 chuẩn CNPM_QLhoclieu) -->
+                    <section id="studio-tab-panel-info" class="hidden p-6">
+                        <form th:action="@{/teacher/courses/{id}/update(id=${course.id})}"
+                              method="post" enctype="multipart/form-data"
+                              class="max-w-4xl space-y-5">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900 dark:text-zinc-100">Cài đặt thông tin &amp; Ảnh bìa khóa học</h2>
+                                <p class="text-xs text-zinc-500 mt-0.5">Cập nhật ảnh bìa hiển thị ngoài danh sách khóa học, phạm vi lớp học và trạng thái xuất bản.</p>
+                            </div>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                                <!-- Cột trái: Ảnh bìa 16:9 Live Preview -->
+                                <div class="lg:col-span-5 space-y-3">
+                                    <label class="form-label mb-0">Ảnh bìa khóa học (16:9)</label>
+                                    <div class="aspect-video w-full rounded-xl overflow-hidden border border-[var(--border-color)] bg-slate-100 dark:bg-zinc-900 shadow-xs">
+                                        <img th:if="${course.coverImage != null and !course.coverImage.isBlank()}"
+                                             id="studio-cover-preview"
+                                             th:src="@{${course.coverImage}}"
+                                             th:alt="${course.title}"
+                                             class="w-full h-full object-cover">
+                                        <img th:unless="${course.coverImage != null and !course.coverImage.isBlank()}"
+                                             id="studio-cover-preview"
+                                             th:src="@{${(course.subjectName != null and (#strings.containsIgnoreCase(course.subjectName, 'dữ liệu') or #strings.containsIgnoreCase(course.subjectName, 'sql'))) ? '/images/course-db.svg' : ((course.subjectName != null and #strings.containsIgnoreCase(course.subjectName, 'java')) ? '/images/course-java.svg' : '/images/course-default.svg')}}"
+                                             th:alt="${course.title}"
+                                             class="w-full h-full object-cover">
+                                    </div>
+                                    <input type="file" name="coverImageFile" accept="image/*"
+                                           onchange="previewStudioCover(this)"
+                                           class="text-xs text-zinc-600 dark:text-zinc-300 w-full file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer">
+                                    <input type="text" name="coverImageUrl"
+                                           th:value="${course.coverImage != null and #strings.startsWith(course.coverImage, 'http') ? course.coverImage : ''}"
+                                           oninput="if(this.value.trim()) document.getElementById('studio-cover-preview').src = this.value.trim()"
+                                           placeholder="Hoặc dán link ảnh bìa (https://...)"
+                                           class="form-input text-xs py-1.5">
+                                    <label th:if="${course.coverImage != null and !course.coverImage.isBlank()}"
+                                           class="inline-flex items-center gap-2 text-xs text-rose-600 cursor-pointer">
+                                        <input type="checkbox" name="removeCover" value="true" class="w-3.5 h-3.5 accent-rose-600">
+                                        <span>Gỡ ảnh bìa tùy chỉnh (về ảnh mặc định theo môn)</span>
+                                    </label>
+                                </div>
+
+                                <!-- Cột phải: Thông tin khóa học -->
+                                <div class="lg:col-span-7 space-y-4">
+                                    <div>
+                                        <label class="form-label">Tên khóa học <span class="text-rose-500">*</span></label>
+                                        <input name="title" type="text" required th:value="${course.title}" class="form-input">
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="form-label">Môn / Chuyên đề</label>
+                                            <input name="subjectName" type="text" th:value="${course.subjectName}" class="form-input">
+                                        </div>
+                                        <div>
+                                            <label class="form-label">Gắn với lớp học</label>
+                                            <select name="classId" class="form-input">
+                                                <option value="">Công khai chung</option>
+                                                <option th:each="cls : ${classes}"
+                                                        th:value="${cls.id}"
+                                                        th:selected="${course.schoolClass != null and course.schoolClass.id == cls.id}"
+                                                        th:text="${cls.className}"></option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label">Trạng thái</label>
+                                            <select name="status" class="form-input">
+                                                <option value="PUBLISHED" th:selected="${course.status.name() == 'PUBLISHED'}">Xuất bản</option>
+                                                <option value="DRAFT" th:selected="${course.status.name() == 'DRAFT'}">Bản nháp</option>
+                                                <option value="ARCHIVED" th:selected="${course.status.name() == 'ARCHIVED'}">Lưu trữ</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="form-label">Mô tả khóa học</label>
+                                        <textarea name="description" rows="4" class="form-input" th:text="${course.description}"></textarea>
+                                    </div>
+                                    <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                                        <input type="checkbox" name="isPublic" value="true" th:checked="${course.public}" class="w-4 h-4 accent-blue-600">
+                                        <span>Cho phép mọi học viên ghi danh tự do</span>
+                                    </label>
+                                    <div class="flex justify-end pt-2">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i data-lucide="save" class="w-4 h-4"></i>
+                                            Lưu cập nhật khóa học
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </section>
+
+                    <!-- TAB 3: HỌC VIÊN & TIẾN ĐỘ (chi tiết chuẩn CNPM_QLhoclieu) -->
+                    <section id="studio-tab-panel-students" class="hidden p-6 space-y-5">
+                        <!-- 4 KPI tổng quan tiến độ khóa học -->
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="users" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Học viên ghi danh</p>
+                                    <p class="text-xl font-bold tabular-nums" th:text="${enrollments.size()}">0</p>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Tiến độ trung bình</p>
+                                    <p class="text-xl font-bold text-violet-600 tabular-nums" th:text="${avgCourseProgress} + '%'">0%</p>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Hoàn thành 100%</p>
+                                    <p class="text-xl font-bold text-emerald-600 tabular-nums" th:text="${completedStudentsCount}">0</p>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="help-circle" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Câu hỏi tương tác</p>
+                                    <p class="text-xl font-bold text-amber-600 tabular-nums" th:text="${totalCourseInteractions}">0</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-[var(--border-color)] overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="data-table w-full text-left border-collapse">
+                                    <thead>
+                                        <tr>
+                                            <th>Học sinh</th>
+                                            <th>Email</th>
+                                            <th class="w-56">Tiến độ khóa học (TB các bài)</th>
+                                            <th class="text-right">Bài hoàn thành</th>
+                                            <th class="text-right">Tương tác video</th>
+                                            <th class="text-right">Chi tiết</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="text-sm">
+                                        <tr th:if="${#lists.isEmpty(enrollments)}"><td colspan="6" class="py-10 text-center text-zinc-500">Chưa có học viên ghi danh.</td></tr>
+                                        <th:block th:each="en : ${enrollments}"
+                                                  th:with="pct=${studentPercentMap[en.student.id]}, qAns=${studentQuizAnsweredMap[en.student.id]}, qCor=${studentQuizCorrectMap[en.student.id]}, details=${studentLessonDetailsMap[en.student.id]}">
+                                            <tr>
+                                                <td>
+                                                    <div class="flex items-center gap-2.5">
+                                                        <span class="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0"
+                                                              th:text="${en.student.initials}">HS</span>
+                                                        <span class="font-semibold text-slate-900 dark:text-zinc-100" th:text="${en.student.fullName}">HS</span>
+                                                    </div>
+                                                </td>
+                                                <td class="text-zinc-500 dark:text-zinc-400" th:text="${en.student.email}">email</td>
+                                                <td>
+                                                    <div class="flex items-center gap-2.5">
+                                                        <div class="flex-1 h-2 bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                                            <div class="h-full rounded-full transition-all"
+                                                                 th:classappend="${pct >= 100 ? ' bg-emerald-500' : ' bg-blue-600'}"
+                                                                 th:style="'width:' + ${pct} + '%'"></div>
+                                                        </div>
+                                                        <span class="text-xs font-bold tabular-nums w-9 text-right"
+                                                              th:classappend="${pct >= 100 ? ' text-emerald-600' : ' text-blue-600'}"
+                                                              th:text="${pct} + '%'">0%</span>
+                                                    </div>
+                                                </td>
+                                                <td class="text-right tabular-nums">
+                                                    <span class="badge"
+                                                          th:classappend="${pct >= 100 ? ' badge-emerald' : ' badge-blue'}"
+                                                          th:text="${studentCompletedMap[en.student.id]} + ' / ' + ${allLessons.size()} + ' bài'">0/0</span>
+                                                </td>
+                                                <td class="text-right tabular-nums">
+                                                    <span th:if="${totalCourseInteractions == 0}" class="text-xs text-zinc-400">—</span>
+                                                    <span th:if="${totalCourseInteractions > 0}"
+                                                          class="badge"
+                                                          th:classappend="${qAns == 0 ? ' bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' : (qCor == qAns ? ' badge-emerald' : ' badge-amber')}"
+                                                          th:text="${qCor} + '/' + ${qAns} + ' đúng'">0/0 đúng</span>
+                                                </td>
+                                                <td class="text-right">
+                                                    <button type="button"
+                                                            th:data-target="'stu-detail-' + ${en.student.id}"
+                                                            onclick="document.getElementById(this.dataset.target).classList.toggle('hidden')"
+                                                            class="btn btn-secondary text-xs py-1 px-2.5">
+                                                        Xem từng bài
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                            <!-- Dòng mở rộng: % cụ thể của từng bài học -->
+                                            <tr th:id="'stu-detail-' + ${en.student.id}" class="hidden bg-[var(--bg-app)]">
+                                                <td colspan="6" class="p-4">
+                                                    <div class="space-y-2 max-w-4xl">
+                                                        <p class="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2">
+                                                            Tiến độ chi tiết từng bài — <span class="text-slate-800 dark:text-zinc-200" th:text="${en.student.fullName}">HS</span>
+                                                        </p>
+                                                        <div th:if="${#lists.isEmpty(details)}" class="text-xs text-zinc-400 italic">Khóa học chưa có bài giảng.</div>
+                                                        <div th:each="it, st : ${details}"
+                                                             class="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-color)] flex flex-wrap items-center justify-between gap-3 text-xs">
+                                                            <div class="flex items-center gap-2 min-w-0 flex-1">
+                                                                <span class="w-5 h-5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-bold flex items-center justify-center shrink-0"
+                                                                      th:text="${st.count}">1</span>
+                                                                <span class="font-medium text-slate-900 dark:text-zinc-100 truncate" th:text="${it['title']}">Bài học</span>
+                                                            </div>
+                                                            <div class="flex items-center gap-3 shrink-0">
+                                                                <div class="w-24 h-1.5 bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                                                    <div class="h-full rounded-full"
+                                                                         th:classappend="${it['completed'] ? ' bg-emerald-500' : ' bg-blue-600'}"
+                                                                         th:style="'width:' + ${it['percent']} + '%'"></div>
+                                                                </div>
+                                                                <span class="font-bold tabular-nums w-9 text-right"
+                                                                      th:classappend="${it['completed'] ? ' text-emerald-600' : ' text-blue-600'}"
+                                                                      th:text="${it['percent']} + '%'">0%</span>
+                                                                <span th:if="${it['completed']}" class="badge badge-emerald">Hoàn thành</span>
+                                                                <span th:if="${!it['completed'] and it['percent'] > 0}" class="badge badge-amber">Đang học</span>
+                                                                <span th:if="${!it['completed'] and it['percent'] == 0}" class="badge bg-slate-100 dark:bg-zinc-800 text-zinc-500">Chưa học</span>
+                                                                <span th:if="${it['qTotal'] > 0}" class="badge badge-purple tabular-nums"
+                                                                      th:text="${it['qCorrect']} + '/' + ${it['qTotal']} + ' câu'">0/1 câu</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </th:block>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- TAB 4: HỎI ĐÁP & THẢO LUẬN BÀI GIẢNG (chuẩn CNPM_QLhoclieu: KPI + Xem mốc Video + Trả lời) -->
+                    <section id="studio-tab-panel-discussions" class="hidden p-6 space-y-5">
+                        <!-- 4 KPI Hỏi đáp -->
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="clock" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Chờ giải đáp</p>
+                                    <p class="text-xl font-bold text-rose-600 tabular-nums" th:text="${unresolvedDiscussionsCount}">0</p>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Đã giải đáp</p>
+                                    <p class="text-xl font-bold text-emerald-600 tabular-nums" th:text="${resolvedDiscussionsCount}">0</p>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="messages-square" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Tổng chủ đề hỏi</p>
+                                    <p class="text-xl font-bold tabular-nums" th:text="${discussions.size()}">0</p>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="pin" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-zinc-500">Đang ghim chú ý</p>
+                                    <p class="text-xl font-bold text-amber-600 tabular-nums" th:text="${pinnedDiscussionsCount}">0</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bộ lọc nhanh thảo luận -->
+                        <div th:if="${!#lists.isEmpty(discussions)}" class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="filterStudioDiscussions('all', this)"
+                                    class="qa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white cursor-pointer transition">
+                                Tất cả
+                            </button>
+                            <button type="button" onclick="filterStudioDiscussions('pending', this)"
+                                    class="qa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[var(--bg-app)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 cursor-pointer transition">
+                                Chờ giải đáp
+                            </button>
+                            <button type="button" onclick="filterStudioDiscussions('resolved', this)"
+                                    class="qa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[var(--bg-app)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 cursor-pointer transition">
+                                Đã giải đáp
+                            </button>
+                            <button type="button" onclick="filterStudioDiscussions('timestamp', this)"
+                                    class="qa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[var(--bg-app)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 cursor-pointer transition">
+                                Có gắn mốc video
+                            </button>
+                        </div>
+
+                        <div th:if="${#lists.isEmpty(discussions)}" class="py-12 text-center text-sm text-zinc-500">
+                            Chưa có câu hỏi thảo luận nào từ học viên trong khóa học này.
+                        </div>
+
+                        <div class="space-y-4">
+                            <div th:each="d : ${discussions}"
+                                 th:data-resolved="${d.resolved}"
+                                 th:data-has-ts="${d.videoTimestampSeconds != null}"
+                                 class="studio-qa-card p-4 sm:p-5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] text-sm space-y-3">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-9 h-9 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0"
+                                              th:text="${d.user.initials}">HV</span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-bold text-slate-900 dark:text-zinc-100" th:text="${d.user.fullName}">Học viên</span>
+                                                <span th:if="${d.pinned}" class="badge badge-amber">Đã ghim</span>
+                                                <span th:if="${d.resolved}" class="badge badge-emerald">Đã giải đáp</span>
+                                                <span th:unless="${d.resolved}" class="badge badge-rose">Chờ giải đáp</span>
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500 mt-0.5">
+                                                <a th:href="@{/teacher/courses/{cid}(cid=${course.id}, lessonId=${d.lesson.id})}"
+                                                   class="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                                                   th:text="${d.lesson.title}">Bài giảng</a>
+                                                <span th:if="${d.createdAt != null}"
+                                                      th:text="'• ' + ${#temporals.format(d.createdAt, 'dd/MM/yyyy HH:mm')}"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                        <!-- Nút mở xem đoạn video ngay tại mốc học viên hỏi (chuẩn CNPM_QLhoclieu) -->
+                                        <button th:if="${d.videoTimestampSeconds != null and d.lesson.videoType.name() != 'NONE'}"
+                                                type="button"
+                                                th:data-lesson-title="${d.lesson.title}"
+                                                th:data-video-type="${d.lesson.videoType.name()}"
+                                                th:data-video-url="${d.lesson.videoUrl}"
+                                                th:data-ts="${d.videoTimestampSeconds}"
+                                                th:data-ts-label="${d.formattedTimestamp}"
+                                                th:data-question="${d.content}"
+                                                onclick="openQaVideoPreview(this)"
+                                                class="badge bg-blue-600 hover:bg-blue-700 text-white font-mono cursor-pointer transition py-1 px-2.5">
+                                            <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+                                            <span th:text="'Xem tại ' + ${d.formattedTimestamp}">Xem tại 01:20</span>
+                                        </button>
+
+                                        <form th:action="@{/teacher/courses/{cid}/discussions/{did}/pin(cid=${course.id}, did=${d.id})}" method="post">
+                                            <button type="submit" class="badge cursor-pointer"
+                                                    th:classappend="${d.pinned ? ' badge-amber' : ' bg-white dark:bg-zinc-800 border border-[var(--border-color)] text-slate-600 dark:text-zinc-300'}"
+                                                    th:text="${d.pinned ? 'Bỏ ghim' : 'Ghim'}"></button>
+                                        </form>
+                                        <form th:action="@{/teacher/courses/{cid}/discussions/{did}/resolve(cid=${course.id}, did=${d.id})}" method="post">
+                                            <button type="submit" class="badge cursor-pointer"
+                                                    th:classappend="${d.resolved ? ' badge-emerald' : ' bg-white dark:bg-zinc-800 border border-[var(--border-color)] text-slate-600 dark:text-zinc-300'}"
+                                                    th:text="${d.resolved ? 'Mở lại' : 'Đánh dấu xong'}"></button>
+                                        </form>
+                                        <form th:action="@{/teacher/courses/{cid}/discussions/{did}/delete(cid=${course.id}, did=${d.id})}"
+                                              method="post" onsubmit="return confirm('Xóa câu hỏi thảo luận này?')">
+                                            <button type="submit" class="badge bg-rose-50 dark:bg-rose-950/40 text-rose-600 cursor-pointer">Xóa</button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <p class="text-slate-800 dark:text-zinc-200 whitespace-pre-line leading-relaxed pl-11" th:text="${d.content}"></p>
+
+                                <!-- Danh sách câu trả lời đã có -->
+                                <div th:if="${!#lists.isEmpty(d.replies)}"
+                                     class="ml-8 sm:ml-11 pl-3.5 border-l-2 border-blue-300 dark:border-blue-800 space-y-2.5">
+                                    <div th:each="rep : ${d.replies}"
+                                         class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-color)] space-y-1">
+                                        <div class="flex items-center justify-between gap-2 text-xs">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="font-bold text-slate-900 dark:text-zinc-100" th:text="${rep.user.fullName}">Giảng viên</span>
+                                                <span th:if="${rep.user.role.name() != 'STUDENT'}" class="badge badge-blue text-[10px]">Giảng viên</span>
+                                            </div>
+                                            <span th:if="${rep.createdAt != null}" class="text-zinc-400"
+                                                  th:text="${#temporals.format(rep.createdAt, 'dd/MM/yyyy HH:mm')}"></span>
+                                        </div>
+                                        <p class="text-sm text-slate-700 dark:text-zinc-300 whitespace-pre-line" th:text="${rep.content}"></p>
+                                    </div>
+                                </div>
+
+                                <!-- Form Giảng viên phản hồi ngay tại chỗ -->
+                                <form th:action="@{/teacher/courses/{cid}/discussions/{did}/reply(cid=${course.id}, did=${d.id})}"
+                                      method="post"
+                                      class="ml-8 sm:ml-11 pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                    <input name="content" type="text" required
+                                           placeholder="Nhập câu trả lời giải đáp cho học viên..."
+                                           class="form-input text-xs py-2 flex-1 bg-[var(--bg-surface)]">
+                                    <label class="inline-flex items-center gap-1.5 text-xs text-zinc-500 shrink-0 cursor-pointer">
+                                        <input type="checkbox" name="autoResolve" value="true" checked class="w-3.5 h-3.5 accent-emerald-600">
+                                        <span>Chốt giải đáp</span>
+                                    </label>
+                                    <button type="submit" class="btn btn-primary text-xs py-2 px-3.5 shrink-0">
+                                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                        Phản hồi
+                                    </button>
                                 </form>
                             </div>
                         </div>
-
-                        <!-- Các bài giảng trong chương -->
-                        <div class="space-y-4" th:if="${!#lists.isEmpty(ch.lessons)}">
-                            <div th:each="ls : ${ch.lessons}" class="p-4 rounded-lg bg-zinc-50/70 dark:bg-zinc-900/40 border border-zinc-200/80 dark:border-zinc-800 space-y-3 text-xs">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <p class="font-semibold text-sm text-zinc-900 dark:text-zinc-100" th:text="${ls.title}">Bài giảng</p>
-                                        <p class="text-zinc-400 mt-0.5">
-                                            <span th:text="${ls.videoType} + ' • ' + ${ls.formattedDuration}"></span>
-                                            <span th:if="${ls.preventSkip}" class="ml-2 text-amber-600 font-medium">• Chặn tua video</span>
-                                        </p>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <a th:href="@{/student/courses/{cid}/learn(cid=${course.id}, lessonId=${ls.id})}" class="btn btn-secondary text-xs py-1 px-2.5">Mở bài</a>
-                                        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/delete(cid=${course.id}, lid=${ls.id})}" method="post"
-                                              onsubmit="return confirm('Xóa bài giảng này?')">
-                                            <button type="submit" class="btn btn-danger text-xs py-1 px-2">Xóa</button>
-                                        </form>
-                                    </div>
-                                </div>
-
-                                <!-- Câu hỏi tương tác dừng Video của bài giảng -->
-                                <div class="pt-2 border-t border-zinc-200/60 dark:border-zinc-800 space-y-2">
-                                    <p class="font-semibold text-zinc-600 dark:text-zinc-300">Câu hỏi tương tác dừng Video:</p>
-                                    <div th:each="inter : ${interactionsByLesson[ls.id]}"
-                                         class="flex items-center justify-between bg-white dark:bg-zinc-900 px-3 py-1.5 rounded border border-zinc-200/70 dark:border-zinc-800">
-                                        <span>
-                                            <strong class="font-mono text-blue-600" th:text="'[' + ${inter.timestampSeconds} + 's]'">[15s]</strong>
-                                            <span th:text="${inter.question}"></span>
-                                            <span class="text-emerald-600 ml-1" th:text="'(Đáp án: ' + ${inter.correctAnswer} + ')'"></span>
-                                        </span>
-                                        <form th:action="@{/teacher/courses/{cid}/interactions/{iid}/delete(cid=${course.id}, iid=${inter.id})}" method="post">
-                                            <button type="submit" class="text-rose-600 hover:underline cursor-pointer">Xóa</button>
-                                        </form>
-                                    </div>
-
-                                    <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/interactions(cid=${course.id}, lid=${ls.id})}"
-                                          method="post" class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
-                                        <input name="timestampSeconds" type="number" min="1" value="30" required placeholder="Giây" class="form-input text-xs py-1 sm:col-span-2">
-                                        <input name="question" type="text" required placeholder="Câu hỏi tương tác..." class="form-input text-xs py-1 sm:col-span-3">
-                                        <input name="optionsText" type="text" required placeholder="Đáp án cách dấu | (A|B|C|D)" class="form-input text-xs py-1 sm:col-span-3">
-                                        <input name="correctAnswer" type="text" required placeholder="Đáp án đúng" class="form-input text-xs py-1 sm:col-span-2">
-                                        <input type="hidden" name="explanation" value="">
-                                        <button type="submit" class="btn btn-secondary text-xs py-1 sm:col-span-2">+ Gắn mốc</button>
-                                    </form>
-                                </div>
-
-                                <!-- Đính kèm Đề ôn luyện & Tài liệu -->
-                                <div class="pt-2 border-t border-zinc-200/60 dark:border-zinc-800 grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <div>
-                                        <p class="font-medium text-zinc-600 dark:text-zinc-300 mb-1">Đề ôn luyện đính kèm:</p>
-                                        <div class="flex flex-wrap gap-1 mb-1.5">
-                                            <span th:each="ex : ${examsByLesson[ls.id]}" class="px-2 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800" th:text="${ex.title}"></span>
-                                        </div>
-                                        <form th:if="${!#lists.isEmpty(teacherExams)}" th:action="@{/teacher/courses/{cid}/lessons/{lid}/attach-exam(cid=${course.id}, lid=${ls.id})}" method="post" class="flex gap-1.5">
-                                            <select name="examId" class="form-input text-xs py-1 flex-1">
-                                                <option th:each="ex : ${teacherExams}" th:value="${ex.id}" th:text="${ex.title}"></option>
-                                            </select>
-                                            <button type="submit" class="btn btn-secondary text-xs py-1 px-2.5">Gắn đề</button>
-                                        </form>
-                                    </div>
-                                    <div>
-                                        <p class="font-medium text-zinc-600 dark:text-zinc-300 mb-1">Tài liệu đính kèm:</p>
-                                        <div class="flex flex-wrap gap-1 mb-1.5">
-                                            <span th:each="dc : ${docsByLesson[ls.id]}" class="px-2 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800" th:text="${dc.title}"></span>
-                                        </div>
-                                        <form th:if="${!#lists.isEmpty(teacherDocs)}" th:action="@{/teacher/courses/{cid}/lessons/{lid}/attach-doc(cid=${course.id}, lid=${ls.id})}" method="post" class="flex gap-1.5">
-                                            <select name="docId" class="form-input text-xs py-1 flex-1">
-                                                <option th:each="dc : ${teacherDocs}" th:value="${dc.id}" th:text="${dc.title}"></option>
-                                            </select>
-                                            <button type="submit" class="btn btn-secondary text-xs py-1 px-2.5">Gắn tệp</button>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Form thêm bài giảng mới vào chương (hỗ trợ YouTube hoặc Upload MP4) -->
-                        <form th:action="@{/teacher/courses/{cid}/chapters/{chid}/lessons(cid=${course.id}, chid=${ch.id})}"
-                              method="post" enctype="multipart/form-data"
-                              class="pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
-                            <p class="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Thêm bài giảng mới vào chương này</p>
-                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                                <input name="title" type="text" required placeholder="Tiêu đề bài giảng..." class="form-input sm:col-span-4">
-                                <select name="videoType" class="form-input sm:col-span-2">
-                                    <option value="YOUTUBE">YouTube</option>
-                                    <option value="UPLOAD">Upload MP4</option>
-                                    <option value="NONE">Lý thuyết</option>
-                                </select>
-                                <input name="videoUrl" type="text" placeholder="Link YouTube (nếu chọn YouTube)..." class="form-input sm:col-span-4">
-                                <input name="durationSeconds" type="number" value="600" placeholder="Giây" class="form-input sm:col-span-2">
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-                                <input name="content" type="text" placeholder="Ghi chú lý thuyết tóm tắt..." class="form-input sm:col-span-5">
-                                <input name="videoFile" type="file" accept="video/*" class="text-xs text-zinc-500 sm:col-span-3">
-                                <label class="flex items-center gap-1.5 text-xs sm:col-span-2 cursor-pointer">
-                                    <input type="checkbox" name="preventSkip" value="true"> Chặn tua nhanh
-                                </label>
-                                <button type="submit" class="btn btn-primary text-xs sm:col-span-2">+ Thêm bài</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- 4. Tiến độ học sinh & Quản trị hỏi đáp -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
-                        <div class="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
-                            <h3 class="text-sm font-semibold" th:text="'Tiến độ học sinh (' + ${enrollments.size()} + ')'">Tiến độ</h3>
-                        </div>
-                        <table class="data-table w-full text-left border-collapse">
-                            <thead>
-                                <tr>
-                                    <th class="py-2 px-4">Học sinh</th>
-                                    <th class="py-2 px-4 text-right">Hoàn thành</th>
-                                </tr>
-                            </thead>
-                            <tbody class="text-xs">
-                                <tr th:if="${#lists.isEmpty(enrollments)}"><td colspan="2" class="py-6 text-center text-zinc-400">Chưa có học viên ghi danh.</td></tr>
-                                <tr th:each="en : ${enrollments}">
-                                    <td class="py-2.5 px-4 font-medium" th:text="${en.student.fullName}">HS</td>
-                                    <td class="py-2.5 px-4 text-right tabular-nums"
-                                        th:text="${studentCompletedMap[en.student.id]} + ' / ' + ${allLessons.size()} + ' bài'">0/0</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 space-y-3">
-                        <h3 class="text-sm font-semibold">Quản trị Hỏi đáp bài giảng</h3>
-                        <div th:if="${#lists.isEmpty(discussions)}" class="text-xs text-zinc-400">Chưa có câu hỏi nào.</div>
-                        <div th:each="d : ${discussions}" class="p-3 rounded-md bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-100 dark:border-zinc-800 text-xs space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <span class="font-semibold" th:text="${d.user.fullName} + ' — ' + ${d.lesson.title}"></span>
-                                <div class="flex items-center gap-2">
-                                    <form th:action="@{/teacher/courses/{cid}/discussions/{did}/pin(cid=${course.id}, did=${d.id})}" method="post">
-                                        <button type="submit" class="hover:underline cursor-pointer"
-                                                th:classappend="${d.pinned} ? ' text-amber-600 font-semibold' : ' text-zinc-400'"
-                                                th:text="${d.pinned ? 'Đã ghim' : 'Ghim'}"></button>
-                                    </form>
-                                    <form th:action="@{/teacher/courses/{cid}/discussions/{did}/resolve(cid=${course.id}, did=${d.id})}" method="post">
-                                        <button type="submit" class="hover:underline cursor-pointer"
-                                                th:classappend="${d.resolved} ? ' text-emerald-600 font-semibold' : ' text-zinc-400'"
-                                                th:text="${d.resolved ? 'Đã giải đáp' : 'Đánh dấu xong'}"></button>
-                                    </form>
-                                </div>
-                            </div>
-                            <p class="text-zinc-600 dark:text-zinc-300" th:text="${d.content}"></p>
-                        </div>
-                    </div>
+                    </section>
                 </div>
 
                 <footer th:replace="~{fragments/footer :: footer}"></footer>
@@ -217,6 +990,770 @@
         </main>
     </div>
 </div>
+
+<!-- MODAL SỬA BÀI GIẢNG & ĐỔI LINK / FILE VIDEO -->
+<div th:if="${activeLesson != null}" id="modal-edit-lesson" data-modal
+     onclick="if (event.target === this) closeModal('modal-edit-lesson')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-lg w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <div>
+                <h3 class="font-bold text-base text-slate-900 dark:text-zinc-100">Chỉnh sửa bài giảng &amp; Video</h3>
+                <p class="text-xs text-zinc-500 mt-0.5 truncate" th:text="${activeLesson.title}">Tên bài giảng</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-edit-lesson')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form th:action="@{/teacher/courses/{cid}/lessons/{lid}/update(cid=${course.id}, lid=${activeLesson.id})}"
+              method="post" enctype="multipart/form-data" class="space-y-4">
+            <div>
+                <label class="form-label">Tiêu đề bài giảng <span class="text-rose-500">*</span></label>
+                <input name="title" type="text" required th:value="${activeLesson.title}" class="form-input">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="form-label">Nguồn nội dung</label>
+                    <select name="videoType" class="form-input">
+                        <option value="YOUTUBE" th:selected="${activeLesson.videoType.name() == 'YOUTUBE'}">Video YouTube</option>
+                        <option value="UPLOAD" th:selected="${activeLesson.videoType.name() == 'UPLOAD'}">Tải lên MP4</option>
+                        <option value="NONE" th:selected="${activeLesson.videoType.name() == 'NONE'}">Bài lý thuyết / File</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Thời lượng (giây)</label>
+                    <input name="durationSeconds" type="number" min="0" th:value="${activeLesson.durationSeconds}" class="form-input">
+                </div>
+            </div>
+            <div>
+                <label class="form-label">Đường dẫn Video YouTube / URL hiện tại</label>
+                <input name="videoUrl" type="text" th:value="${activeLesson.videoUrl}"
+                       placeholder="https://www.youtube.com/watch?v=..." class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Hoặc tải lên file Video MP4 mới (thay thế video cũ)</label>
+                <input name="videoFile" type="file" accept="video/*" class="text-xs text-zinc-500 w-full">
+            </div>
+            <div>
+                <label class="form-label">Ghi chú lý thuyết tóm tắt</label>
+                <textarea name="content" rows="3" class="form-input" th:text="${activeLesson.content}"></textarea>
+            </div>
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" name="preventSkip" value="true" th:checked="${activeLesson.preventSkip}" class="w-4 h-4 accent-blue-600">
+                <span>Bật chế độ chống tua nhanh video</span>
+            </label>
+            <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+                <button type="button" onclick="closeModal('modal-edit-lesson')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    Lưu thay đổi
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL SỬA CÂU HỎI TƯƠNG TÁC TRÊN VIDEO -->
+<div id="modal-edit-interaction" data-modal
+     onclick="if (event.target === this) closeModal('modal-edit-interaction')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-lg w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-bold text-base text-slate-900 dark:text-zinc-100">Chỉnh sửa câu hỏi tương tác</h3>
+            <button type="button" onclick="closeModal('modal-edit-interaction')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="form-edit-interaction" method="post" onsubmit="return prepareInteractionForm(this, 'edit')" class="space-y-4">
+            <input type="hidden" name="optionsText" class="prepared-options">
+            <input type="hidden" name="correctAnswer" class="prepared-correct">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="form-label text-xs">Mốc thời gian (mm:ss)</label>
+                    <div class="flex gap-1.5">
+                        <input id="edit-inter-ts" name="timestampInput" type="text" required class="form-input font-mono flex-1 text-sm py-2">
+                        <button type="button" onclick="captureStudioTimestamp('edit-inter-ts')" class="btn btn-secondary text-xs px-2.5">Lấy mốc</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label text-xs">Loại câu hỏi</label>
+                    <select id="edit-inter-type" name="questionType" class="form-input text-sm py-2" onchange="switchInteractionUI('edit', this.value)">
+                        <option value="MULTIPLE_CHOICE">Trắc nghiệm (A / B / C / D)</option>
+                        <option value="TRUE_FALSE">Đúng / Sai</option>
+                        <option value="SHORT_ANSWER">Trả lời ngắn</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="form-label text-xs">Nội dung câu hỏi <span class="text-rose-500">*</span></label>
+                <textarea id="edit-inter-question" name="question" rows="2" required class="form-input text-sm py-2"></textarea>
+            </div>
+            <!-- Edit MC -->
+            <div id="edit-ui-mc" class="space-y-2">
+                <label class="form-label text-xs mb-0">Các phương án (bấm A/B/C/D chọn đáp án đúng)</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-sm cursor-pointer transition shrink-0">
+                            <input type="radio" name="edit_mc_correct" value="0" checked class="sr-only"> A
+                        </label>
+                        <input type="text" id="edit-mc-0" placeholder="Đáp án A..." class="form-input text-sm py-2 flex-1">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-sm cursor-pointer transition shrink-0">
+                            <input type="radio" name="edit_mc_correct" value="1" class="sr-only"> B
+                        </label>
+                        <input type="text" id="edit-mc-1" placeholder="Đáp án B..." class="form-input text-sm py-2 flex-1">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-sm cursor-pointer transition shrink-0">
+                            <input type="radio" name="edit_mc_correct" value="2" class="sr-only"> C
+                        </label>
+                        <input type="text" id="edit-mc-2" placeholder="Đáp án C..." class="form-input text-sm py-2 flex-1">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-sm cursor-pointer transition shrink-0">
+                            <input type="radio" name="edit_mc_correct" value="3" class="sr-only"> D
+                        </label>
+                        <input type="text" id="edit-mc-3" placeholder="Đáp án D..." class="form-input text-sm py-2 flex-1">
+                    </div>
+                </div>
+            </div>
+            <!-- Edit TF -->
+            <div id="edit-ui-tf" class="hidden space-y-2">
+                <label class="form-label text-xs mb-0">Chọn đáp án đúng</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-[var(--border-color)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-sm cursor-pointer transition">
+                        <input type="radio" name="edit_tf_correct" value="Đúng" checked class="sr-only"> Đúng
+                    </label>
+                    <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-[var(--border-color)] has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:checked]:border-rose-600 font-bold text-sm cursor-pointer transition">
+                        <input type="radio" name="edit_tf_correct" value="Sai" class="sr-only"> Sai
+                    </label>
+                </div>
+            </div>
+            <!-- Edit SA -->
+            <div id="edit-ui-sa" class="hidden space-y-2">
+                <label class="form-label text-xs mb-0">Đáp án / Từ khóa đúng</label>
+                <input type="text" id="edit-sa-input" placeholder="Nhập đáp án đúng..." class="form-input text-sm py-2">
+            </div>
+            <div>
+                <label class="form-label text-xs">Giải thích</label>
+                <input id="edit-inter-explanation" name="explanation" type="text" class="form-input text-sm py-2">
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+                <button type="button" onclick="closeModal('modal-edit-interaction')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL THÊM BÀI GIẢNG MỚI VÀO CHƯƠNG -->
+<div id="modal-add-lesson" data-modal
+     onclick="if (event.target === this) closeModal('modal-add-lesson')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-lg w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <div>
+                <h3 class="font-bold text-base text-slate-900 dark:text-zinc-100">Thêm bài giảng mới</h3>
+                <p id="add-lesson-chapter-label" class="text-xs text-zinc-500 mt-0.5">Chương học</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-add-lesson')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="form-add-lesson" method="post" enctype="multipart/form-data" class="space-y-4">
+            <div>
+                <label class="form-label">Tiêu đề bài giảng <span class="text-rose-500">*</span></label>
+                <input name="title" type="text" required placeholder="VD: Bài 2: Thiết kế Entity & JPA" class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Nguồn nội dung</label>
+                <select name="videoType" class="form-input">
+                    <option value="YOUTUBE">Video YouTube</option>
+                    <option value="UPLOAD">Tải lên MP4</option>
+                    <option value="NONE">Bài lý thuyết / File</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Link YouTube (nếu chọn YouTube)</label>
+                <input name="videoUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." class="form-input">
+            </div>
+            <div>
+                <label class="form-label">Tệp Video MP4 (nếu chọn Tải lên MP4)</label>
+                <input name="videoFile" type="file" accept="video/*" class="text-xs text-zinc-500 w-full">
+            </div>
+            <div>
+                <label class="form-label">Ghi chú lý thuyết tóm tắt</label>
+                <textarea name="content" rows="2" placeholder="Nội dung tóm tắt kiến thức chính của bài giảng..." class="form-input"></textarea>
+            </div>
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" name="preventSkip" value="true" checked class="w-4 h-4 accent-blue-600">
+                <span>Bật chế độ chống tua nhanh video</span>
+            </label>
+            <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border-color)]">
+                <button type="button" onclick="closeModal('modal-add-lesson')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">+ Thêm bài giảng</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL ĐỔI TÊN CHƯƠNG HỌC -->
+<div id="modal-rename-chapter" data-modal
+     onclick="if (event.target === this) closeModal('modal-rename-chapter')"
+     class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-md w-full border border-[var(--border-color)] p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
+            <h3 class="font-bold text-base text-slate-900 dark:text-zinc-100">Đổi tên chương học</h3>
+            <button type="button" onclick="closeModal('modal-rename-chapter')" class="btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="form-rename-chapter" method="post" class="space-y-4">
+            <div>
+                <label class="form-label">Tên chương <span class="text-rose-500">*</span></label>
+                <input id="rename-chapter-input" name="title" type="text" required class="form-input">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-rename-chapter')" class="btn btn-secondary">Hủy</button>
+                <button type="submit" class="btn btn-primary">Lưu tên chương</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL XEM ĐOẠN VIDEO TẠI MỐC HỌC VIÊN HỎI (chuẩn CNPM_QLhoclieu) -->
+<div id="modal-qa-video-ref" data-modal
+     onclick="if (event.target === this) closeQaVideoPreview()"
+     class="hidden fixed inset-0 bg-black/55 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] rounded-2xl shadow-2xl max-w-2xl w-full border border-[var(--border-color)] overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#1E3A8A] text-white flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs text-blue-200">Đối chiếu ngữ cảnh video học viên hỏi</p>
+                <h3 id="qa-video-ref-title" class="font-bold text-sm truncate">Bài giảng</h3>
+            </div>
+            <button type="button" onclick="closeQaVideoPreview()" class="text-white/80 hover:text-white cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div class="aspect-video w-full bg-zinc-950" id="qa-video-ref-stage"></div>
+        <div class="p-4 bg-[var(--bg-app)] border-t border-[var(--border-color)] text-sm">
+            <span id="qa-video-ref-badge" class="badge badge-blue font-mono mr-2">@00:00</span>
+            <span id="qa-video-ref-question" class="text-slate-700 dark:text-zinc-200"></span>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    const studioCourseId = /*[[${course.id}]]*/ 0;
+    const initialStudioTab = /*[[${activeTab}]]*/ 'content';
+    const initialLessonSubTab = /*[[${activeSubTab}]]*/ 'video';
+
+    function switchStudioTab(tab) {
+        ['content', 'discussions', 'students', 'info'].forEach(t => {
+            const panel = document.getElementById('studio-tab-panel-' + t);
+            const btn = document.getElementById('studio-tab-btn-' + t);
+            if (!panel || !btn) return;
+            const active = t === tab;
+            panel.classList.toggle('hidden', !active);
+            btn.className = active
+                ? 'px-4 py-3 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 dark:text-blue-400 whitespace-nowrap transition cursor-pointer flex items-center gap-2'
+                : 'px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 whitespace-nowrap transition cursor-pointer flex items-center gap-2';
+        });
+    }
+
+    function openRenameChapterModal(chapterId, currentTitle) {
+        const form = document.getElementById('form-rename-chapter');
+        const inp = document.getElementById('rename-chapter-input');
+        if (form) form.action = `/teacher/courses/${studioCourseId}/chapters/${chapterId}/update`;
+        if (inp) inp.value = currentTitle || '';
+        openModal('modal-rename-chapter');
+    }
+
+    function previewStudioCover(input) {
+        const preview = document.getElementById('studio-cover-preview');
+        if (!preview || !input.files || !input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = e => { preview.src = e.target.result; };
+        reader.readAsDataURL(input.files[0]);
+    }
+
+    function filterStudioDiscussions(mode, btn) {
+        document.querySelectorAll('.qa-filter-chip').forEach(b => {
+            b.className = 'qa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[var(--bg-app)] border border-[var(--border-color)] text-slate-600 dark:text-zinc-300 cursor-pointer transition';
+        });
+        if (btn) {
+            btn.className = 'qa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white cursor-pointer transition';
+        }
+        document.querySelectorAll('.studio-qa-card').forEach(card => {
+            const resolved = card.dataset.resolved === 'true';
+            const hasTs = card.dataset.hasTs === 'true';
+            let show = true;
+            if (mode === 'pending') show = !resolved;
+            else if (mode === 'resolved') show = resolved;
+            else if (mode === 'timestamp') show = hasTs;
+            card.classList.toggle('hidden', !show);
+        });
+    }
+
+    function openQaVideoPreview(btn) {
+        const stage = document.getElementById('qa-video-ref-stage');
+        const titleEl = document.getElementById('qa-video-ref-title');
+        const badgeEl = document.getElementById('qa-video-ref-badge');
+        const qEl = document.getElementById('qa-video-ref-question');
+        if (!stage) return;
+
+        const vType = btn.dataset.videoType || 'YOUTUBE';
+        const url = (btn.dataset.videoUrl || '').trim();
+        const ts = Math.max(0, parseInt(btn.dataset.ts || '0', 10));
+        if (titleEl) titleEl.textContent = btn.dataset.lessonTitle || 'Bài giảng';
+        if (badgeEl) badgeEl.textContent = '@' + (btn.dataset.tsLabel || '00:00');
+        if (qEl) qEl.textContent = btn.dataset.question || '';
+
+        stage.innerHTML = '';
+        if (vType === 'YOUTUBE') {
+            let vid = url;
+            if (url.includes('v=')) vid = url.split('v=')[1].split('&')[0];
+            else if (url.includes('youtu.be/')) vid = url.split('youtu.be/')[1].split('?')[0];
+            else if (url.includes('/embed/')) vid = url.split('/embed/')[1].split('?')[0];
+            const iframe = document.createElement('iframe');
+            iframe.className = 'w-full h-full';
+            iframe.allow = 'autoplay; encrypted-media';
+            iframe.allowFullscreen = true;
+            iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(vid)}?start=${ts}&autoplay=1&rel=0`;
+            stage.appendChild(iframe);
+        } else if (vType === 'UPLOAD') {
+            const video = document.createElement('video');
+            video.className = 'w-full h-full';
+            video.controls = true;
+            video.autoplay = true;
+            video.src = url;
+            video.addEventListener('loadedmetadata', () => { video.currentTime = ts; });
+            stage.appendChild(video);
+        }
+        openModal('modal-qa-video-ref');
+    }
+
+    function closeQaVideoPreview() {
+        const stage = document.getElementById('qa-video-ref-stage');
+        if (stage) stage.innerHTML = '';
+        closeModal('modal-qa-video-ref');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (initialStudioTab && initialStudioTab !== 'content') {
+            switchStudioTab(initialStudioTab);
+        }
+        if (initialLessonSubTab && initialLessonSubTab !== 'video') {
+            switchLessonSubTab(initialLessonSubTab);
+        }
+    });
+
+    function switchLessonSubTab(sub) {
+        ['video', 'docs', 'practice'].forEach(t => {
+            const panel = document.getElementById('lesson-sub-panel-' + t);
+            const btn = document.getElementById('lesson-sub-btn-' + t);
+            if (!panel || !btn) return;
+            const active = t === sub;
+            panel.classList.toggle('hidden', !active);
+            btn.className = active
+                ? 'py-2 px-3 rounded-lg text-sm font-semibold bg-blue-600 text-white shadow-xs transition cursor-pointer flex items-center justify-center gap-2'
+                : 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 dark:text-zinc-300 hover:bg-[var(--bg-hover)] transition cursor-pointer flex items-center justify-center gap-2';
+        });
+    }
+
+    function openAddLessonModal(chapterId, chapterTitle) {
+        const form = document.getElementById('form-add-lesson');
+        const label = document.getElementById('add-lesson-chapter-label');
+        if (form) form.action = `/teacher/courses/${studioCourseId}/chapters/${chapterId}/lessons`;
+        if (label) label.textContent = 'Thêm vào: ' + chapterTitle;
+        openModal('modal-add-lesson');
+    }
+
+    function switchInteractionUI(prefix, type) {
+        const mc = document.getElementById(prefix + '-ui-mc');
+        const tf = document.getElementById(prefix + '-ui-tf');
+        const sa = document.getElementById(prefix + '-ui-sa');
+        if (mc) mc.classList.toggle('hidden', type !== 'MULTIPLE_CHOICE');
+        if (tf) tf.classList.toggle('hidden', type !== 'TRUE_FALSE');
+        if (sa) sa.classList.toggle('hidden', type !== 'SHORT_ANSWER');
+    }
+
+    // ==================== MULTI-QUESTION BATCH BUILDER ====================
+    let batchCardSeq = 0;
+
+    function updateBatchCounts() {
+        const count = document.querySelectorAll('.batch-q-card').length;
+        const badge = document.getElementById('batch-count-badge');
+        const saveLabel = document.getElementById('batch-save-label');
+        if (badge) badge.textContent = count + ' câu hỏi';
+        if (saveLabel) saveLabel.textContent = `Lưu tất cả ${count} câu hỏi vào video`;
+        document.querySelectorAll('.batch-q-card').forEach((card, idx) => {
+            const num = card.querySelector('.batch-q-num');
+            if (num) num.textContent = 'Câu hỏi #' + (idx + 1);
+            const rm = card.querySelector('.batch-q-remove');
+            if (rm) rm.classList.toggle('hidden', count <= 1);
+        });
+    }
+
+    function addBatchQuestionCard(sameTimestamp) {
+        const container = document.getElementById('batch-cards-container');
+        if (!container) return;
+
+        let defaultTs = '00:30';
+        const existingCards = container.querySelectorAll('.batch-q-card');
+        if (sameTimestamp && existingCards.length > 0) {
+            const lastTs = existingCards[existingCards.length - 1].querySelector('.bq-ts')?.value;
+            if (lastTs) defaultTs = lastTs;
+        } else if (!sameTimestamp) {
+            const cur = getStudioCurrentSeconds();
+            if (cur > 0) defaultTs = formatStudioTime(cur);
+        }
+
+        const seq = ++batchCardSeq;
+        const tsInputId = 'bq-ts-' + seq;
+        const card = document.createElement('div');
+        card.className = 'batch-q-card p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-color)] shadow-xs space-y-3';
+        card.dataset.seq = String(seq);
+        card.innerHTML = `
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <span class="batch-q-num text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">Câu hỏi #1</span>
+                <div class="flex items-center gap-3">
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+                        <input type="checkbox" class="bq-required w-3.5 h-3.5 accent-blue-600" checked>
+                        <span>Bắt buộc</span>
+                    </label>
+                    <button type="button" onclick="this.closest('.batch-q-card').remove(); updateBatchCounts();"
+                            class="batch-q-remove hidden text-xs text-rose-600 hover:underline font-semibold cursor-pointer">Xóa</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                <div class="sm:col-span-5">
+                    <label class="form-label text-xs">Mốc (mm:ss)</label>
+                    <div class="flex gap-1.5">
+                        <input id="${tsInputId}" type="text" value="${defaultTs}" required placeholder="00:30" class="bq-ts form-input text-sm py-1.5 font-mono flex-1">
+                        <button type="button" onclick="captureStudioTimestamp('${tsInputId}')"
+                                class="btn btn-secondary text-xs py-1.5 px-2.5 shrink-0" title="Lấy giây đang phát">
+                            <i data-lucide="timer" class="w-3.5 h-3.5 text-blue-600"></i>
+                            Lấy mốc
+                        </button>
+                    </div>
+                </div>
+                <div class="sm:col-span-7">
+                    <label class="form-label text-xs">Loại câu hỏi</label>
+                    <select class="bq-type form-input text-sm py-1.5" onchange="switchBatchCardType(${seq}, this.value)">
+                        <option value="MULTIPLE_CHOICE">Trắc nghiệm (A / B / C / D)</option>
+                        <option value="TRUE_FALSE">Đúng / Sai</option>
+                        <option value="SHORT_ANSWER">Trả lời ngắn</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="form-label text-xs">Nội dung câu hỏi <span class="text-rose-500">*</span></label>
+                <textarea rows="2" class="bq-question form-input text-sm py-1.5" placeholder="Nhập câu hỏi tại mốc dừng video..."></textarea>
+            </div>
+            <div id="bq-mc-${seq}" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${['A','B','C','D'].map((L, idx) => `
+                    <div class="flex items-center gap-1.5">
+                        <label class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-xs cursor-pointer transition shrink-0">
+                            <input type="radio" name="bq_mc_ok_${seq}" value="${idx}" ${idx === 0 ? 'checked' : ''} class="sr-only">${L}
+                        </label>
+                        <input type="text" class="bq-mc-opt form-input text-sm py-1.5 flex-1" data-idx="${idx}" placeholder="Đáp án ${L}...">
+                    </div>
+                `).join('')}
+            </div>
+            <div id="bq-tf-${seq}" class="hidden grid grid-cols-2 gap-2.5">
+                <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[var(--border-color)] has-[:checked]:bg-emerald-600 has-[:checked]:text-white has-[:checked]:border-emerald-600 font-bold text-sm cursor-pointer transition">
+                    <input type="radio" name="bq_tf_ok_${seq}" value="Đúng" checked class="sr-only"> Đúng
+                </label>
+                <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[var(--border-color)] has-[:checked]:bg-rose-600 has-[:checked]:text-white has-[:checked]:border-rose-600 font-bold text-sm cursor-pointer transition">
+                    <input type="radio" name="bq_tf_ok_${seq}" value="Sai" class="sr-only"> Sai
+                </label>
+            </div>
+            <div id="bq-sa-${seq}" class="hidden">
+                <input type="text" class="bq-sa-ans form-input text-sm py-1.5" placeholder="Nhập đáp án / từ khóa đúng...">
+            </div>
+            <div>
+                <input type="text" class="bq-explanation form-input text-xs py-1.5" placeholder="Giải thích đáp án (tùy chọn)...">
+            </div>
+        `;
+        container.appendChild(card);
+        if (window.lucide) lucide.createIcons();
+        updateBatchCounts();
+    }
+
+    function switchBatchCardType(seq, type) {
+        const mc = document.getElementById('bq-mc-' + seq);
+        const tf = document.getElementById('bq-tf-' + seq);
+        const sa = document.getElementById('bq-sa-' + seq);
+        if (mc) mc.classList.toggle('hidden', type !== 'MULTIPLE_CHOICE');
+        if (tf) tf.classList.toggle('hidden', type !== 'TRUE_FALSE');
+        if (sa) sa.classList.toggle('hidden', type !== 'SHORT_ANSWER');
+    }
+
+    function submitBatchInteractions() {
+        const builder = document.getElementById('batch-interaction-builder');
+        const saveUrl = builder?.dataset.saveUrl;
+        if (!saveUrl) return;
+
+        const cards = Array.from(document.querySelectorAll('.batch-q-card'));
+        const payload = [];
+
+        for (let i = 0; i < cards.length; i++) {
+            const c = cards[i];
+            const seq = c.dataset.seq;
+            const ts = (c.querySelector('.bq-ts')?.value || '00:30').trim();
+            const qType = c.querySelector('.bq-type')?.value || 'MULTIPLE_CHOICE';
+            const question = (c.querySelector('.bq-question')?.value || '').trim();
+            const explanation = (c.querySelector('.bq-explanation')?.value || '').trim();
+            const required = !!c.querySelector('.bq-required')?.checked;
+
+            if (!question) {
+                showToast(`Câu hỏi #${i + 1} chưa nhập nội dung!`, 'warning');
+                return;
+            }
+
+            let optionsText = '';
+            let correctAnswer = '';
+            if (qType === 'MULTIPLE_CHOICE') {
+                const opts = Array.from(c.querySelectorAll('.bq-mc-opt')).map(inp => inp.value.trim());
+                const nonEmpty = opts.filter(Boolean);
+                if (nonEmpty.length < 2) {
+                    showToast(`Câu hỏi #${i + 1} cần nhập ít nhất 2 phương án trả lời!`, 'warning');
+                    return;
+                }
+                const checked = c.querySelector(`input[name="bq_mc_ok_${seq}"]:checked`);
+                const idx = checked ? parseInt(checked.value, 10) : 0;
+                correctAnswer = opts[idx] || '';
+                if (!correctAnswer) {
+                    showToast(`Câu hỏi #${i + 1}: phương án được chọn làm đáp án đúng đang trống!`, 'warning');
+                    return;
+                }
+                optionsText = nonEmpty.join('|');
+            } else if (qType === 'TRUE_FALSE') {
+                const checked = c.querySelector(`input[name="bq_tf_ok_${seq}"]:checked`);
+                optionsText = 'Đúng|Sai';
+                correctAnswer = checked ? checked.value : 'Đúng';
+            } else {
+                correctAnswer = (c.querySelector('.bq-sa-ans')?.value || '').trim();
+                if (!correctAnswer) {
+                    showToast(`Câu hỏi #${i + 1} chưa nhập đáp án đúng!`, 'warning');
+                    return;
+                }
+            }
+
+            payload.push({ timestampInput: ts, questionType: qType, question, optionsText, correctAnswer, explanation, required });
+        }
+
+        const btn = document.getElementById('batch-save-btn');
+        if (btn) btn.disabled = true;
+
+        fetch(saveUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+            .then(async r => {
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(data.error || 'Không thể lưu câu hỏi tương tác.');
+                return data;
+            })
+            .then(data => {
+                showToast(data.message || 'Đã lưu tất cả câu hỏi!', 'success');
+                setTimeout(() => location.reload(), 450);
+            })
+            .catch(err => {
+                showToast(err.message || 'Lỗi khi lưu câu hỏi.', 'error');
+                if (btn) btn.disabled = false;
+            });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('batch-cards-container')) {
+            addBatchQuestionCard(false);
+        }
+    });
+
+    function prepareInteractionForm(form, prefix) {
+        const type = document.getElementById(prefix + '-inter-type')?.value || 'MULTIPLE_CHOICE';
+        const optHidden = form.querySelector('.prepared-options');
+        const corHidden = form.querySelector('.prepared-correct');
+
+        if (type === 'MULTIPLE_CHOICE') {
+            const vals = [0, 1, 2, 3].map(i => (document.getElementById(prefix + '-mc-' + i)?.value || '').trim());
+            const checkedRadio = form.querySelector(`input[name="${prefix}_mc_correct"]:checked`);
+            const correctIdx = checkedRadio ? parseInt(checkedRadio.value, 10) : 0;
+            const correctVal = vals[correctIdx] || '';
+            const nonEmpty = vals.filter(Boolean);
+            if (nonEmpty.length < 2) {
+                if (typeof showToast === 'function') showToast('Vui lòng nhập ít nhất 2 phương án trả lời!', 'warning');
+                return false;
+            }
+            if (!correctVal) {
+                if (typeof showToast === 'function') showToast('Phương án được chọn làm đáp án đúng đang để trống!', 'warning');
+                return false;
+            }
+            optHidden.value = nonEmpty.join('|');
+            corHidden.value = correctVal;
+        } else if (type === 'TRUE_FALSE') {
+            const tfRadio = form.querySelector(`input[name="${prefix}_tf_correct"]:checked`);
+            optHidden.value = 'Đúng|Sai';
+            corHidden.value = tfRadio ? tfRadio.value : 'Đúng';
+        } else {
+            const saVal = (document.getElementById(prefix + '-sa-input')?.value || '').trim();
+            if (!saVal) {
+                if (typeof showToast === 'function') showToast('Vui lòng nhập đáp án đúng cho câu trả lời ngắn!', 'warning');
+                return false;
+            }
+            optHidden.value = '';
+            corHidden.value = saVal;
+        }
+        return true;
+    }
+
+    function openEditInteractionModal(btn) {
+        const form = document.getElementById('form-edit-interaction');
+        if (!form) return;
+        form.action = `/teacher/courses/${studioCourseId}/interactions/${btn.dataset.id}/update`;
+        document.getElementById('edit-inter-ts').value = btn.dataset.tsLabel || '00:00';
+        const type = btn.dataset.type || 'MULTIPLE_CHOICE';
+        document.getElementById('edit-inter-type').value = type;
+        document.getElementById('edit-inter-question').value = btn.dataset.question || '';
+        document.getElementById('edit-inter-explanation').value = btn.dataset.explanation || '';
+
+        const correct = (btn.dataset.correct || '').trim();
+        if (type === 'MULTIPLE_CHOICE') {
+            const opts = (btn.dataset.options || '').split('|');
+            [0, 1, 2, 3].forEach(i => {
+                const inp = document.getElementById('edit-mc-' + i);
+                if (inp) inp.value = (opts[i] || '').trim();
+            });
+            const matchIdx = opts.findIndex(o => o.trim().toLowerCase() === correct.toLowerCase());
+            const radio = form.querySelector(`input[name="edit_mc_correct"][value="${matchIdx >= 0 ? matchIdx : 0}"]`);
+            if (radio) radio.checked = true;
+        } else if (type === 'TRUE_FALSE') {
+            const tfVal = correct.toLowerCase() === 'sai' ? 'Sai' : 'Đúng';
+            const radio = form.querySelector(`input[name="edit_tf_correct"][value="${tfVal}"]`);
+            if (radio) radio.checked = true;
+        } else {
+            const sa = document.getElementById('edit-sa-input');
+            if (sa) sa.value = correct;
+        }
+        switchInteractionUI('edit', type);
+        openModal('modal-edit-interaction');
+    }
+
+    // ==================== STUDIO VIDEO PREVIEW (Lấy mốc + Tua mốc + Timeline Markers) ====================
+    let studioYtPlayer = null;
+
+    function formatStudioTime(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+        return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function getStudioCurrentSeconds() {
+        const html5 = document.getElementById('studio-html5-video');
+        if (html5) return Math.floor(html5.currentTime || 0);
+        if (studioYtPlayer && typeof studioYtPlayer.getCurrentTime === 'function') {
+            return Math.floor(studioYtPlayer.getCurrentTime() || 0);
+        }
+        return 0;
+    }
+
+    function getStudioDurationSeconds() {
+        const html5 = document.getElementById('studio-html5-video');
+        if (html5 && Number.isFinite(html5.duration) && html5.duration > 0) return html5.duration;
+        if (studioYtPlayer && typeof studioYtPlayer.getDuration === 'function' && studioYtPlayer.getDuration() > 0) {
+            return studioYtPlayer.getDuration();
+        }
+        const track = document.getElementById('studio-timeline-track');
+        return Number(track?.dataset.duration || 0);
+    }
+
+    function seekStudioVideo(seconds) {
+        const html5 = document.getElementById('studio-html5-video');
+        if (html5) {
+            html5.currentTime = seconds;
+            html5.play?.();
+            return;
+        }
+        if (studioYtPlayer && typeof studioYtPlayer.seekTo === 'function') {
+            studioYtPlayer.seekTo(seconds, true);
+            studioYtPlayer.playVideo?.();
+        }
+    }
+
+    function captureStudioTimestamp(inputId) {
+        const sec = getStudioCurrentSeconds();
+        const inp = document.getElementById(inputId);
+        if (inp) {
+            inp.value = formatStudioTime(sec);
+            if (typeof showToast === 'function') {
+                showToast('Đã lấy mốc thời gian ' + inp.value + ' từ video!', 'info');
+            }
+        }
+    }
+
+    function renderStudioTimeline() {
+        const cur = getStudioCurrentSeconds();
+        const dur = getStudioDurationSeconds();
+        const curEl = document.getElementById('studio-cur-time');
+        const durEl = document.getElementById('studio-dur-time');
+        const fill = document.getElementById('studio-timeline-fill');
+        const markers = document.getElementById('studio-timeline-markers');
+        if (curEl) curEl.textContent = formatStudioTime(cur);
+        if (durEl && dur > 0) durEl.textContent = formatStudioTime(dur);
+        if (fill && dur > 0) fill.style.width = Math.min(100, (cur * 100) / dur) + '%';
+        if (markers && dur > 0) {
+            markers.innerHTML = '';
+            document.querySelectorAll('.studio-interaction-item').forEach((item, idx) => {
+                const ts = parseInt(item.dataset.ts, 10);
+                const pct = Math.max(0, Math.min(100, (ts * 100) / dur));
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.title = 'Câu #' + (idx + 1) + ' (' + item.dataset.tsLabel + ') — Bấm để tua tới';
+                dot.style.left = pct + '%';
+                dot.className = 'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400 ring-2 ring-slate-900 hover:scale-125 transition cursor-pointer';
+                dot.onclick = () => seekStudioVideo(ts);
+                markers.appendChild(dot);
+            });
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        renderStudioTimeline();
+        const html5 = document.getElementById('studio-html5-video');
+        if (html5) {
+            html5.addEventListener('timeupdate', renderStudioTimeline);
+            html5.addEventListener('loadedmetadata', renderStudioTimeline);
+        }
+
+        const ytWrap = document.getElementById('studio-yt-wrapper');
+        if (ytWrap) {
+            const url = (ytWrap.dataset.videoUrl || '').trim();
+            let vid = url;
+            if (url.includes('v=')) vid = url.split('v=')[1].split('&')[0];
+            else if (url.includes('youtu.be/')) vid = url.split('youtu.be/')[1].split('?')[0];
+            else if (url.includes('/embed/')) vid = url.split('/embed/')[1].split('?')[0];
+            if (vid) {
+                window.onYouTubeIframeAPIReady = function () {
+                    studioYtPlayer = new YT.Player('studio-yt-player', {
+                        videoId: vid,
+                        width: '100%',
+                        height: '100%',
+                        playerVars: { rel: 0, modestbranding: 1 },
+                        events: {
+                            onReady: () => {
+                                renderStudioTimeline();
+                                setInterval(renderStudioTimeline, 600);
+                            }
+                        }
+                    });
+                };
+                const tag = document.createElement('script');
+                tag.src = 'https://www.youtube.com/iframe_api';
+                document.head.appendChild(tag);
+            }
+        }
+    });
+</script>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>

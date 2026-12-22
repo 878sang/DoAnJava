@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Kết quả & Thống kê')}"></head>
-<body class="bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased overflow-hidden">
-<div class="flex h-screen w-screen overflow-hidden">
-    <th:block th:replace="~{fragments/sidebar :: sidebar('stats')}"></th:block>
-    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header th:replace="~{fragments/topbar :: topbar('Kết quả & Thống kê')}"></header>
-        <main class="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
-            <div class="max-w-5xl mx-auto space-y-6">
-                <div>
-                    <h1 class="text-xl font-semibold text-slate-900 dark:text-zinc-100">Kết quả &amp; Thống kê học tập</h1>
-                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tổng hợp điểm số các bài thi, khóa học đã ghi danh và bài tập đã nộp.</p>
-                </div>
+<body class="min-h-screen bg-[var(--bg-app)] text-slate-900 dark:text-zinc-100 antialiased flex flex-col">
+
+<th:block th:replace="~{fragments/student-nav :: studentNav('stats')}"></th:block>
+
+<main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+    <div class="space-y-6">
+        <div class="pb-5 border-b border-[var(--border-color)]">
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight">Kết quả &amp; Thống kê học tập</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Tổng hợp điểm số các bài thi, khóa học đã ghi danh và bài tập đã nộp.</p>
+        </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="surface-card p-5 flex items-start justify-between gap-3 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition">
@@ -71,7 +70,10 @@
                                         <span class="badge badge-blue" th:text="${a.totalScore} + ' / ' + ${a.maxPossibleScore}">0 / 10</span>
                                     </td>
                                     <td class="text-right">
-                                        <a th:href="@{/student/attempts/{id}/result(id=${a.id})}" class="font-medium text-blue-600 dark:text-blue-400 hover:underline">Xem lại</a>
+                                        <a th:href="@{/student/attempts/{id}/result(id=${a.id})}" class="btn btn-secondary py-1.5 px-3 text-xs">
+                                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                            Xem lại bài
+                                        </a>
                                     </td>
                                 </tr>
                             </tbody>
@@ -79,10 +81,11 @@
                     </div>
                 </div>
 
-                <footer th:replace="~{fragments/footer :: footer}"></footer>
-            </div>
-        </main>
     </div>
+</main>
+
+<div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
